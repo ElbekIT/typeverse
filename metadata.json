@@ -1,6 +1,0 @@
-{
-  "name": "TYPEVERSE",
-  "description": "The ultimate professional speed typing platform featuring real-time battles, custom typing modes, comprehensive user statistics, an anti-cheat engine, achievements, and custom badges.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

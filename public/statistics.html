@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📊 Batafsil Statistika - Tez Roq Yoz</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2c2c2c;
+      --bg-tertiary: #3c3c3c;
+      --text-primary: #e2b714;
+      --text-secondary: #646669;
+      --accent: #e2b714;
+      --success: #4ade80;
+      --error: #ef4444;
+      --warning: #f59e0b;
+      --border: #3c3c3c;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .chart-card {
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 25px;
+      border: 1px solid var(--border);
+    }
+
+    .chart-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chart-placeholder {
+      height: 200px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      border: 1px dashed var(--border);
+      font-size: 0.9rem;
+    }
+
+    .stats-overview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background: var(--bg-secondary);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      border: 1px solid var(--border);
+      transition: transform 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .stat-icon {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .achievements-progress {
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 25px;
+      margin-bottom: 30px;
+      border: 1px solid var(--border);
+    }
+
+    .achievement-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+      padding: 10px 0;
+    }
+
+    .achievement-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .achievement-icon {
+      font-size: 1.5rem;
+    }
+
+    .progress-container {
+      flex: 1;
+      height: 8px;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      margin: 0 15px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #d4a813);
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-text {
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      min-width: 60px;
+      text-align: right;
+    }
+
+    .back-btn {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border: none;
+      border-radius: 12px;
+      padding: 15px 25px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+      font-family: 'JetBrains Mono', monospace;
+      margin: 0 auto;
+    }
+
+    .back-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(226, 183, 20, 0.3);
+    }
+
+    .time-filter {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    .filter-btn {
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .filter-btn.active,
+    .filter-btn:hover {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border-color: var(--accent);
+    }
+
+    @media (max-width: 768px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .stats-overview {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">📊 Batafsil Statistika</div>
+    </div>
+
+    <!-- Time Filter -->
+    <div class="time-filter">
+      <button class="filter-btn active" onclick="filterStats('all')">Barchasi</button>
+      <button class="filter-btn" onclick="filterStats('week')">Bu hafta</button>
+      <button class="filter-btn" onclick="filterStats('month')">Bu oy</button>
+      <button class="filter-btn" onclick="filterStats('year')">Bu yil</button>
+    </div>
+
+    <!-- Stats Overview -->
+    <div class="stats-overview">
+      <div class="stat-card">
+        <div class="stat-icon">🎮</div>
+        <div class="stat-value" id="totalGames">0</div>
+        <div class="stat-label">Jami o'yinlar</div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">⏱️</div>
+        <div class="stat-value" id="totalTime">0h</div>
+        <div class="stat-label">Jami vaqt</div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-value" id="avgSpeed">0</div>
+        <div class="stat-label">O'rtacha WPM</div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">🎯</div>
+        <div class="stat-value" id="avgAccuracy">0%</div>
+        <div class="stat-label">O'rtacha aniqlik</div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-value" id="bestStreak">0</div>
+        <div class="stat-label">Eng uzun streak</div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon">📈</div>
+        <div class="stat-value" id="improvement">+0%</div>
+        <div class="stat-label">Yaxshilanish</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>📈</span>
+          <span>WPM Dinamikasi</span>
+        </div>
+        <div class="chart-placeholder">
+          WPM grafigi bu yerda ko'rsatiladi<br>
+          <small>Vaqt o'tishi bilan tezlik o'sishi</small>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>🎯</span>
+          <span>Aniqlik Dinamikasi</span>
+        </div>
+        <div class="chart-placeholder">
+          Aniqlik grafigi bu yerda ko'rsatiladi<br>
+          <small>Xatolar soni kamayishi</small>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>⏰</span>
+          <span>Kunlik Faollik</span>
+        </div>
+        <div class="chart-placeholder">
+          Kunlik o'yin statistikasi<br>
+          <small>Qaysi kunlarda ko'proq o'ynayapsiz</small>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">
+          <span>🎮</span>
+          <span>Qiyinlik Taqsimoti</span>
+        </div>
+        <div class="chart-placeholder">
+          Qiyinlik darajasi bo'yicha o'yinlar<br>
+          <small>Easy, Medium, Hard, Expert</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Achievement Progress -->
+    <div class="achievements-progress">
+      <div class="chart-title">
+        <span>🏆</span>
+        <span>Yutuqlar Jarayoni</span>
+      </div>
+      
+      <div class="achievement-bar">
+        <div class="achievement-info">
+          <div class="achievement-icon">🎮</div>
+          <div>
+            <div style="color: var(--text-primary); font-weight: 600;">Birinchi O'yin</div>
+            <div style="color: var(--text-secondary); font-size: 0.8rem;">1 ta o'yin o'ynang</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-fill" style="width: 100%"></div>
+        </div>
+        <div class="progress-text">1/1</div>
+      </div>
+
+      <div class="achievement-bar">
+        <div class="achievement-info">
+          <div class="achievement-icon">⚡</div>
+          <div>
+            <div style="color: var(--text-primary); font-weight: 600;">Tezlik Shaytoni</div>
+            <div style="color: var(--text-secondary); font-size: 0.8rem;">40+ WPM ga erishing</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-fill" style="width: 65%"></div>
+        </div>
+        <div class="progress-text">26/40</div>
+      </div>
+
+      <div class="achievement-bar">
+        <div class="achievement-info">
+          <div class="achievement-icon">🔥</div>
+          <div>
+            <div style="color: var(--text-primary); font-weight: 600;">Streak Ustasi</div>
+            <div style="color: var(--text-secondary); font-size: 0.8rem;">10+ ketma-ket to'g'ri javob</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-fill" style="width: 80%"></div>
+        </div>
+        <div class="progress-text">8/10</div>
+      </div>
+
+      <div class="achievement-bar">
+        <div class="achievement-info">
+          <div class="achievement-icon">🏆</div>
+          <div>
+            <div style="color: var(--text-primary); font-weight: 600;">Yuqori Ball</div>
+            <div style="color: var(--text-secondary); font-size: 0.8rem;">30+ ball to'plang</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-fill" style="width: 40%"></div>
+        </div>
+        <div class="progress-text">12/30</div>
+      </div>
+
+      <div class="achievement-bar">
+        <div class="achievement-info">
+          <div class="achievement-icon">📈</div>
+          <div>
+            <div style="color: var(--text-primary); font-weight: 600;">Barqaror</div>
+            <div style="color: var(--text-secondary); font-size: 0.8rem;">10+ o'yin o'ynang</div>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-fill" style="width: 30%"></div>
+        </div>
+        <div class="progress-text">3/10</div>
+      </div>
+    </div>
+
+    <button class="back-btn" onclick="location.href='index.html'">
+      <span>⬅️</span>
+      <span>Bosh sahifaga qaytish</span>
+    </button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "REPLACE_WITH_YOUR_FIREBASE_API_KEY",
+      authDomain: "typinguz.firebaseapp.com",
+      databaseURL: "https://typinguz-default-rtdb.firebaseio.com",
+      projectId: "typinguz",
+      storageBucket: "typinguz.firebasestorage.app",
+      messagingSenderId: "210384684816",
+      appId: "1:210384684816:web:c837c0a6b8c925c96a0795",
+      measurementId: "G-NVSXD320C7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const user = JSON.parse(localStorage.getItem("sozUser"));
+    if (!user) window.location.href = "register.html";
+
+    // Load user statistics
+    async function loadStatistics() {
+      const userRef = ref(db, "users/" + user.phone);
+      const snapshot = await get(userRef);
+      
+      if (snapshot.exists()) {
+        const userData = snapshot.val();
+        updateStatisticsDisplay(userData);
+      }
+    }
+
+    function updateStatisticsDisplay(userData) {
+      document.getElementById('totalGames').textContent = userData.gamesPlayed || 0;
+      
+      const totalMinutes = Math.floor((userData.totalTime || 0) / 60);
+      const hours = Math.floor(totalMinutes / 60);
+      document.getElementById('totalTime').textContent = hours > 0 ? `${hours}h` : `${totalMinutes}m`;
+      
+      document.getElementById('avgSpeed').textContent = Math.round(userData.avgWPM || 0);
+      document.getElementById('avgAccuracy').textContent = Math.round(userData.accuracy || 0) + '%';
+      document.getElementById('bestStreak').textContent = userData.maxStreak || 0;
+      
+      // Calculate improvement (mock data)
+      const improvement = Math.random() * 20 + 5; // 5-25% improvement
+      document.getElementById('improvement').textContent = `+${Math.round(improvement)}%`;
+    }
+
+    // Filter functions
+    window.filterStats = function(period) {
+      // Remove active class from all buttons
+      document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+      
+      // Add active class to clicked button
+      event.target.classList.add('active');
+      
+      // Here you would filter the data based on the period
+      console.log('Filtering stats for period:', period);
+      
+      // Mock update of charts and stats
+      setTimeout(() => {
+        // Simulate data refresh
+        loadStatistics();
+      }, 300);
+    }
+
+    // Initialize
+    loadStatistics();
+  </script>
+  <script>
+  function showInsult() {
+    alert("Urinma! Baribir hech nima qilolmaysan.\nKod senga emas! 🚫🤬");
+
+    document.body.innerHTML = `
+      <div style="display:flex;justify-content:center;align-items:center;height:100vh;background:black;color:crimson;font-size:30px;font-family:'Arial';text-align:center;padding:20px;">
+        <div>
+          <p>🚨 URINMA! 🚨</p>
+          <p>Sen nimani bosma, kodni ololmaysan!</p>
+          <p><b>Сайтни сносиман, бошқа қайтма!</b></p>
+          <p><i>你无论按什么键，都无法看到源代码！</i></p>
+          <p><u>Кодни олиш мумкин эмас, ахмоқ!</u></p>
+        </div>
+      </div>
+    `;
+  }
+
+  const blockedKeys = ['u', 'U', 'g', 'G', 'п', 'П', 'c', 'C', 's', 'S', 'i', 'I', 'j', 'J'];
+
+  window.addEventListener("keydown", function (e) {
+    const key = e.key.toLowerCase();
+    
+    // Bloklanadigan tugmalar
+    if (
+      e.keyCode === 123 || // F12
+      (e.ctrlKey && blockedKeys.includes(e.key)) || // Ctrl + [U, C, G, П, S, I, J...]
+      (e.ctrlKey && e.shiftKey && blockedKeys.includes(e.key))
+    ) {
+      e.preventDefault();
+      showInsult();
+    }
+  });
+
+  // O'ng tugma (Right Click)
+  window.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    showInsult();
+  });
+
+  // Copy event (mouse bilan select qilib Ctrl+C qilmoqchi bo‘lsa)
+  document.addEventListener("copy", function (e) {
+    e.preventDefault();
+    showInsult();
+  });
+
+  // DevTools aniqlash (konsol ochilganini sezadi)
+  (function devtoolsDetector() {
+    const detector = new Function("debugger");
+    setInterval(() => detector(), 100);
+  })();
+
+  // Iframe dan himoya
+  if (window.top !== window.self) {
+    window.top.location = window.self.location;
+  }
+</script>
+</body>
+</html>

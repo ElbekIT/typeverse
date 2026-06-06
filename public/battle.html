@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Battle Mode - Tez Roq Yoz</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0a0a;
+      --bg-secondary: #1a1a1a;
+      --bg-tertiary: #2a2a2a;
+      --text-primary: #ffffff;
+      --text-secondary: #888888;
+      --accent: #00ff88;
+      --accent-secondary: #ff6b35;
+      --success: #4ade80;
+      --error: #ef4444;
+      --battle: #ff3366;
+      --gold: #ffd700;
+      --silver: #c0c0c0;
+      --bronze: #cd7f32;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100vh;
+      font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, var(--bg-primary) 0%, #1a1a2e 50%, var(--bg-primary) 100%);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    /* Animated Background */
+    .bg-animation {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      opacity: 0.1;
+    }
+
+    .bg-animation::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        radial-gradient(circle at 20% 50%, var(--accent) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, var(--accent-secondary) 0%, transparent 50%),
+        radial-gradient(circle at 40% 80%, var(--battle) 0%, transparent 50%);
+      animation: bgMove 20s ease-in-out infinite;
+    }
+
+    @keyframes bgMove {
+      0%, 100% { transform: translateX(0) translateY(0); }
+      33% { transform: translateX(-20px) translateY(-20px); }
+      66% { transform: translateX(20px) translateY(-10px); }
+    }
+
+    /* Mobile Block */
+    .mobile-block {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-primary);
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .mobile-block-icon {
+      font-size: 5rem;
+      margin-bottom: 30px;
+      opacity: 0.8;
+      animation: bounce 2s infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-20px); }
+    }
+
+    .mobile-block-title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 20px;
+      line-height: 1.2;
+    }
+
+    .mobile-block-message {
+      font-size: 1.2rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      max-width: 400px;
+    }
+
+    /* Main Layout */
+    .battle-layout {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Header */
+    .header {
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      background: rgba(26, 26, 26, 0.9);
+      backdrop-filter: blur(20px);
+      border-bottom: 2px solid var(--accent);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.1), transparent);
+      animation: headerScan 3s linear infinite;
+    }
+
+    @keyframes headerScan {
+      0% { left: -100%; }
+      100% { left: 100%; }
+    }
+
+    .logo-section {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      z-index: 1;
+    }
+
+    .logo {
+      font-size: 2.5rem;
+      background: linear-gradient(45deg, var(--battle), var(--accent-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: logoGlow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes logoGlow {
+      from { filter: drop-shadow(0 0 10px var(--battle)); }
+      to { filter: drop-shadow(0 0 20px var(--accent-secondary)); }
+    }
+
+    .logo-text {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .online-count {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 255, 136, 0.1);
+      padding: 12px 20px;
+      border-radius: 25px;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      font-size: 1rem;
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .online-dot {
+      width: 12px;
+      height: 12px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.2); }
+    }
+
+    .back-btn {
+      background: linear-gradient(45deg, var(--bg-secondary), var(--bg-tertiary));
+      color: var(--text-primary);
+      border: 2px solid var(--accent);
+      border-radius: 15px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'JetBrains Mono', monospace;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .back-btn:hover {
+      background: linear-gradient(45deg, var(--accent), var(--accent-secondary));
+      color: var(--bg-primary);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(0, 255, 136, 0.3);
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      position: relative;
+    }
+
+    .battle-title {
+      font-size: 4rem;
+      font-weight: 700;
+      background: linear-gradient(45deg, var(--battle), var(--accent-secondary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 15px;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      animation: titlePulse 3s ease-in-out infinite;
+    }
+
+    @keyframes titlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .battle-subtitle {
+      color: var(--text-secondary);
+      font-size: 1.4rem;
+      margin-bottom: 80px;
+      text-align: center;
+      font-weight: 500;
+    }
+
+    /* Battle Options */
+    .battle-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 50px;
+      max-width: 1200px;
+      width: 100%;
+      margin-bottom: 80px;
+    }
+
+    .battle-option {
+      background: linear-gradient(135deg, rgba(26, 26, 26, 0.8), rgba(42, 42, 42, 0.8));
+      border: 2px solid transparent;
+      border-radius: 20px;
+      padding: 50px 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+    }
+
+    .battle-option::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(45deg, var(--accent), var(--accent-secondary), var(--battle));
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      z-index: -1;
+    }
+
+    .battle-option:hover::before {
+      opacity: 0.1;
+    }
+
+    .battle-option:hover {
+      transform: translateY(-10px) scale(1.02);
+      border-color: var(--accent);
+      box-shadow: 
+        0 20px 50px rgba(0, 255, 136, 0.2),
+        0 0 30px rgba(0, 255, 136, 0.1);
+    }
+
+    .battle-option::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+      transition: left 0.6s ease;
+    }
+
+    .battle-option:hover::after {
+      left: 100%;
+    }
+
+    .option-icon {
+      font-size: 4rem;
+      margin-bottom: 25px;
+      display: block;
+      animation: iconFloat 3s ease-in-out infinite;
+    }
+
+    @keyframes iconFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .option-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 15px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .option-description {
+      color: var(--text-secondary);
+      font-size: 1rem;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .option-count {
+      background: linear-gradient(45deg, var(--accent), var(--accent-secondary));
+      color: var(--bg-primary);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: inline-block;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* User Info */
+    .user-info-section {
+      background: linear-gradient(135deg, rgba(26, 26, 26, 0.9), rgba(42, 42, 42, 0.9));
+      border: 2px solid var(--accent);
+      border-radius: 20px;
+      padding: 30px 40px;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      max-width: 600px;
+      width: 100%;
+      backdrop-filter: blur(10px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .user-info-section::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-secondary), var(--battle));
+      animation: progressMove 2s linear infinite;
+    }
+
+    @keyframes progressMove {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .user-avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      border: 3px solid var(--bg-tertiary);
+      box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+      animation: avatarGlow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes avatarGlow {
+      from { box-shadow: 0 0 20px rgba(0, 255, 136, 0.3); }
+      to { box-shadow: 0 0 30px rgba(0, 255, 136, 0.6); }
+    }
+
+    .user-details h3 {
+      color: var(--text-primary);
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .user-stats {
+      display: flex;
+      gap: 25px;
+      font-size: 1rem;
+      color: var(--text-secondary);
+    }
+
+    .user-stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    /* Modals */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(10, 10, 10, 0.95);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background: linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary));
+      border: 2px solid var(--accent);
+      border-radius: 20px;
+      padding: 50px;
+      max-width: 600px;
+      width: 90%;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      animation: modalSlideIn 0.4s ease;
+    }
+
+    @keyframes modalSlideIn {
+      from { opacity: 0; transform: scale(0.8) translateY(-50px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-content::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-secondary), var(--battle));
+      animation: progressMove 2s linear infinite;
+    }
+
+    .modal-title {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 25px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .modal-description {
+      color: var(--text-secondary);
+      margin-bottom: 40px;
+      line-height: 1.6;
+      font-size: 1.1rem;
+    }
+
+    .form-group {
+      margin-bottom: 25px;
+      text-align: left;
+    }
+
+    .form-group label {
+      display: block;
+      color: var(--text-secondary);
+      font-size: 1rem;
+      margin-bottom: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 15px 20px;
+      background: rgba(10, 10, 10, 0.8);
+      border: 2px solid var(--bg-tertiary);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-size: 1.1rem;
+      outline: none;
+      transition: all 0.3s;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+    }
+
+    .room-code-display {
+      background: linear-gradient(135deg, rgba(10, 10, 10, 0.9), rgba(26, 26, 26, 0.9));
+      border: 3px solid var(--accent);
+      border-radius: 15px;
+      padding: 30px;
+      margin: 30px 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .room-code-display::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.1), transparent);
+      animation: codeScan 2s linear infinite;
+    }
+
+    @keyframes codeScan {
+      0% { left: -100%; }
+      100% { left: 100%; }
+    }
+
+    .room-code-label {
+      color: var(--text-secondary);
+      font-size: 1rem;
+      margin-bottom: 15px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .room-code-value {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 6px;
+      margin-bottom: 15px;
+      text-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+    }
+
+    .copy-btn {
+      background: linear-gradient(45deg, var(--accent), var(--accent-secondary));
+      color: var(--bg-primary);
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .copy-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(0, 255, 136, 0.3);
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin-top: 40px;
+    }
+
+    .btn {
+      padding: 15px 30px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'JetBrains Mono', monospace;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(45deg, var(--accent), var(--accent-secondary));
+      color: var(--bg-primary);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 35px rgba(0, 255, 136, 0.4);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(45deg, var(--bg-tertiary), var(--bg-secondary));
+      color: var(--text-primary);
+      border: 2px solid var(--bg-tertiary);
+    }
+
+    .btn-secondary:hover {
+      background: linear-gradient(45deg, var(--bg-secondary), var(--bg-primary));
+      border-color: var(--accent);
+    }
+
+    .btn-battle {
+      background: linear-gradient(45deg, var(--battle), var(--accent-secondary));
+      color: white;
+    }
+
+    .btn-battle:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 35px rgba(255, 51, 102, 0.4);
+    }
+
+    /* Loading */
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid var(--bg-tertiary);
+      border-radius: 50%;
+      border-top-color: var(--accent);
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Notification */
+    .notification {
+      position: fixed;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary));
+      color: var(--text-primary);
+      padding: 15px 30px;
+      border-radius: 12px;
+      font-weight: 600;
+      z-index: 1001;
+      border: 2px solid var(--accent);
+      font-size: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      animation: notificationSlide 0.4s ease;
+      backdrop-filter: blur(10px);
+    }
+
+    @keyframes notificationSlide {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    .notification.success {
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .notification.error {
+      border-color: var(--error);
+      color: var(--error);
+    }
+
+    /* Room List */
+    .room-item {
+      background: linear-gradient(135deg, rgba(10, 10, 10, 0.8), rgba(26, 26, 26, 0.8));
+      border: 2px solid var(--bg-tertiary);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.3s;
+    }
+
+    .room-item:hover {
+      border-color: var(--accent);
+      transform: translateX(5px);
+      box-shadow: 0 10px 25px rgba(0, 255, 136, 0.1);
+    }
+
+    .room-info {
+      flex: 1;
+    }
+
+    .room-name {
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+    }
+
+    .room-details {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    /* Mobile Detection */
+    @media (max-width: 1024px) {
+      .mobile-block {
+        display: flex !important;
+      }
+      
+      .battle-layout {
+        display: none !important;
+      }
+    }
+
+    /* Responsive */
+    @media (min-width: 1025px) and (max-width: 1200px) {
+      .battle-options {
+        grid-template-columns: repeat(2, 1fr);
+        max-width: 800px;
+      }
+      
+      .battle-title {
+        font-size: 3rem;
+      }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <div class="bg-animation"></div>
+
+  <!-- Mobile Block Screen -->
+  <div class="mobile-block">
+    <div class="mobile-block-icon">🖥️</div>
+    <div class="mobile-block-title">BU SAYT GA FAQAT KOMPYUTERDAN KIRSA BO'LADI</div>
+    <div class="mobile-block-message">
+      UZUR<br><br>
+      Bu professional typing game faqat kompyuter va katta ekranlar uchun mo'ljallangan.
+      Iltimos, kompyuteringizdan foydalaning.
+    </div>
+  </div>
+
+  <!-- Battle Layout -->
+  <div class="battle-layout">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-section">
+        <div class="logo">⚔️</div>
+        <div class="logo-text">battle arena</div>
+      </div>
+      
+      <div class="online-count">
+        <div class="online-dot"></div>
+        <span>Online: <span id="onlineCount">1</span></span>
+      </div>
+      
+      <button class="back-btn" onclick="location.href='index.html'">
+        <span>⬅️</span>
+        <span>bosh sahifa</span>
+      </button>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <h1 class="battle-title">typing race</h1>
+      <p class="battle-subtitle">Real-time multiplayer typing battles • Compete with players worldwide</p>
+
+      <!-- Battle Options -->
+      <div class="battle-options">
+        <div class="battle-option" onclick="createRoom()">
+          <span class="option-icon">🏁</span>
+          <div class="option-title">create race</div>
+          <div class="option-description">Yangi poyga yarating va do'stlaringizni taklif qiling</div>
+          <div class="option-count">Rooms: <span id="roomCount">0</span></div>
+        </div>
+
+        <div class="battle-option" onclick="browseRooms()">
+          <span class="option-icon">🏆</span>
+          <div class="option-title">join race</div>
+          <div class="option-description">Ochiq poygalarga qo'shiling va g'olib bo'ling</div>
+          <div class="option-count">Active: <span id="publicCount">0</span></div>
+        </div>
+
+        <div class="battle-option" onclick="enterCode()">
+          <span class="option-icon">🎯</span>
+          <div class="option-title">private race</div>
+          <div class="option-description">Maxfiy kod bilan do'stlar bilan poyga</div>
+          <div class="option-count">Enter code</div>
+        </div>
+      </div>
+
+      <!-- User Info -->
+      <div class="user-info-section">
+        <div class="user-avatar">🏎️</div>
+        <div class="user-details">
+          <h3 id="userName">Racer</h3>
+          <div class="user-stats">
+            <div class="user-stat">
+              <span>🏆</span>
+              <span id="userScore">0</span>
+              <span>wins</span>
+            </div>
+            <div class="user-stat">
+              <span>⚡</span>
+              <span id="userWPM">0</span>
+              <span>WPM</span>
+            </div>
+            <div class="user-stat">
+              <span>🎮</span>
+              <span id="userGames">0</span>
+              <span>races</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Room Modal -->
+  <div class="modal" id="createRoomModal">
+    <div class="modal-content">
+      <div class="modal-title">🏁 poyga yaratish</div>
+      <div class="modal-description">Yangi typing race yarating va do'stlaringizni g'alabaga taklif qiling</div>
+      
+      <div class="form-group">
+        <label for="roomName">Poyga nomi</label>
+        <input type="text" id="roomName" placeholder="Mening super poygam" maxlength="30">
+      </div>
+
+      <div class="form-group">
+        <label for="roomType">Poyga turi</label>
+        <select id="roomType">
+          <option value="public">🌐 Public - Hammaga ochiq</option>
+          <option value="private">🔒 Private - Faqat kod bilan</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="maxPlayers">Maksimal racerlar</label>
+        <select id="maxPlayers">
+          <option value="2">2 racer</option>
+          <option value="4">4 racer</option>
+          <option value="6">6 racer</option>
+          <option value="8">8 racer</option>
+        </select>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn btn-battle" onclick="confirmCreateRoom()">
+          <span>🚀</span>
+          <span>poyga boshlash</span>
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('createRoomModal')">
+          <span>❌</span>
+          <span>bekor qilish</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Created Modal -->
+  <div class="modal" id="roomCreatedModal">
+    <div class="modal-content">
+      <div class="modal-title">🎉 poyga tayyor!</div>
+      <div class="modal-description">Poygangiz muvaffaqiyatli yaratildi. Quyidagi kodni do'stlaringizga yuboring:</div>
+      
+      <div class="room-code-display">
+        <div class="room-code-label">Race Code</div>
+        <div class="room-code-value" id="generatedRoomCode">ABC123</div>
+        <button class="copy-btn" onclick="copyRoomCode()">📋 copy code</button>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn btn-primary" onclick="enterRoom()">
+          <span>🏁</span>
+          <span>poygaga kirish</span>
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('roomCreatedModal')">
+          <span>❌</span>
+          <span>yopish</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Enter Code Modal -->
+  <div class="modal" id="enterCodeModal">
+    <div class="modal-content">
+      <div class="modal-title">🎯 kod kiritish</div>
+      <div class="modal-description">Maxfiy poyga kodini kiritib race'ga qo'shiling</div>
+      
+      <div class="form-group">
+        <label for="roomCodeInput">Race Code</label>
+        <input type="text" id="roomCodeInput" placeholder="ABC123" maxlength="6" style="text-transform: uppercase; text-align: center; font-size: 1.4rem; letter-spacing: 4px;">
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn btn-primary" onclick="joinRoom()">
+          <span>🏁</span>
+          <span>poygaga qo'shilish</span>
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('enterCodeModal')">
+          <span>❌</span>
+          <span>bekor qilish</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Browse Rooms Modal -->
+  <div class="modal" id="browseRoomsModal">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-title">🏆 ochiq poygalar</div>
+      <div class="modal-description">Qo'shilish uchun poygani tanlang va g'olib bo'ling</div>
+      
+      <div id="roomsList" style="max-height: 400px; overflow-y: auto; margin: 30px 0;">
+        <div style="text-align: center; padding: 60px; color: var(--text-secondary);">
+          <div style="font-size: 3rem; margin-bottom: 20px;">🏁</div>
+          <div style="font-size: 1.2rem; margin-bottom: 10px;">Hozircha ochiq poygalar yo'q</div>
+          <div style="font-size: 1rem;">Birinchi bo'lib poyga yarating va boshqalarni mag'lub eting!</div>
+        </div>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn btn-primary" onclick="refreshRooms()">
+          <span>🔄</span>
+          <span>yangilash</span>
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('browseRoomsModal')">
+          <span>❌</span>
+          <span>yopish</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, set, onValue, push, get, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "REPLACE_WITH_YOUR_FIREBASE_API_KEY",
+    authDomain: "typinguz.firebaseapp.com",
+    databaseURL: "https://typinguz-default-rtdb.firebaseio.com",
+    projectId: "typinguz",
+    storageBucket: "typinguz.firebasestorage.app",
+    messagingSenderId: "210384684816",
+    appId: "1:210384684816:web:c837c0a6b8c925c96a0795",
+    measurementId: "G-NVSXD320C7"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  const user = JSON.parse(localStorage.getItem("sozUser"));
+  if (!user) window.location.href = "register.html";
+
+  let currentRoomCode = null;
+
+  // Initialize user data
+  document.getElementById('userName').textContent = user.name;
+
+  // Load user stats
+  async function loadUserStats() {
+    const userRef = ref(db, "users/" + user.phone);
+    const snapshot = await get(userRef);
+    
+    if (snapshot.exists()) {
+      const userData = snapshot.val();
+      document.getElementById('userScore').textContent = userData.battleWins || 0;
+      document.getElementById('userWPM').textContent = Math.round(userData.avgWPM || 0);
+      document.getElementById('userGames').textContent = userData.battleGames || 0;
+    }
+  }
+
+  // Generate room code
+  function generateRoomCode() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let result = '';
+    for (let i = 0; i < 6; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+  }
+
+  // Modal functions
+  window.createRoom = function() {
+    document.getElementById('createRoomModal').style.display = 'flex';
+  }
+
+  window.browseRooms = function() {
+    document.getElementById('browseRoomsModal').style.display = 'flex';
+    loadPublicRooms();
+  }
+
+  window.enterCode = function() {
+    document.getElementById('enterCodeModal').style.display = 'flex';
+  }
+
+  window.closeModal = function(modalId) {
+    document.getElementById(modalId).style.display = 'none';
+  }
+
+  // Create room
+  window.confirmCreateRoom = async function() {
+    const roomName = document.getElementById('roomName').value.trim() || 'Unnamed Race';
+    const roomType = document.getElementById('roomType').value;
+    const maxPlayers = parseInt(document.getElementById('maxPlayers').value);
+    
+    const roomCode = generateRoomCode();
+    currentRoomCode = roomCode;
+    
+    const roomData = {
+      code: roomCode,
+      name: roomName,
+      type: roomType,
+      maxPlayers: maxPlayers,
+      currentPlayers: 1,
+      host: user.phone,
+      hostName: user.name,
+      players: {
+        [user.phone]: {
+          name: user.name,
+          phone: user.phone,
+          ready: false,
+          score: 0,
+          wpm: 0,
+          progress: 0,
+          position: 1,
+          finished: false,
+          joinedAt: Date.now()
+        }
+      },
+      status: 'waiting', // waiting, countdown, racing, finished
+      createdAt: Date.now(),
+      gameSettings: {
+        time: 60,
+        difficulty: 'medium',
+        textLength: 'medium'
+      }
+    };
+
+    try {
+      await set(ref(db, `battleRooms/${roomCode}`), roomData);
+      
+      document.getElementById('generatedRoomCode').textContent = roomCode;
+      closeModal('createRoomModal');
+      document.getElementById('roomCreatedModal').style.display = 'flex';
+      
+      showNotification('🎉 Poyga muvaffaqiyatli yaratildi!', 'success');
+    } catch (error) {
+      console.error('Error creating room:', error);
+      showNotification('❌ Poyga yaratishda xatolik!', 'error');
+    }
+  }
+
+  // Copy room code
+  window.copyRoomCode = function() {
+    const roomCode = document.getElementById('generatedRoomCode').textContent;
+    navigator.clipboard.writeText(roomCode).then(() => {
+      showNotification('📋 Kod nusxalandi!', 'success');
+    });
+  }
+
+  // Enter room
+  window.enterRoom = function() {
+    if (currentRoomCode) {
+      localStorage.setItem('battleRoomCode', currentRoomCode);
+      window.location.href = 'battle-room.html';
+    }
+  }
+
+  // Join room by code
+  window.joinRoom = async function() {
+    const roomCode = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+    
+    if (!roomCode || roomCode.length !== 6) {
+      showNotification('❌ Noto\'g\'ri kod formati!', 'error');
+      return;
+    }
+
+    try {
+      const roomRef = ref(db, `battleRooms/${roomCode}`);
+      const snapshot = await get(roomRef);
+      
+      if (!snapshot.exists()) {
+        showNotification('❌ Poyga topilmadi!', 'error');
+        return;
+      }
+
+      const roomData = snapshot.val();
+      
+      if (roomData.currentPlayers >= roomData.maxPlayers) {
+        showNotification('❌ Poyga to\'liq!', 'error');
+        return;
+      }
+
+      if (roomData.status !== 'waiting') {
+        showNotification('❌ Poyga allaqachon boshlangan!', 'error');
+        return;
+      }
+
+      // Add player to room
+      const playerData = {
+        name: user.name,
+        phone: user.phone,
+        ready: false,
+        score: 0,
+        wpm: 0,
+        progress: 0,
+        position: roomData.currentPlayers + 1,
+        finished: false,
+        joinedAt: Date.now()
+      };
+
+      await set(ref(db, `battleRooms/${roomCode}/players/${user.phone}`), playerData);
+      await set(ref(db, `battleRooms/${roomCode}/currentPlayers`), roomData.currentPlayers + 1);
+
+      localStorage.setItem('battleRoomCode', roomCode);
+      window.location.href = 'battle-room.html';
+      
+    } catch (error) {
+      console.error('Error joining room:', error);
+      showNotification('❌ Poygaga qo\'shilishda xatolik!', 'error');
+    }
+  }
+
+  // Load public rooms
+  async function loadPublicRooms() {
+    const roomsRef = ref(db, 'battleRooms');
+    const snapshot = await get(roomsRef);
+    const roomsList = document.getElementById('roomsList');
+    
+    if (!snapshot.exists()) {
+      roomsList.innerHTML = `
+        <div style="text-align: center; padding: 60px; color: var(--text-secondary);">
+          <div style="font-size: 3rem; margin-bottom: 20px;">🏁</div>
+          <div style="font-size: 1.2rem; margin-bottom: 10px;">Hozircha ochiq poygalar yo'q</div>
+          <div style="font-size: 1rem;">Birinchi bo'lib poyga yarating va boshqalarni mag'lub eting!</div>
+        </div>
+      `;
+      return;
+    }
+
+    const rooms = snapshot.val();
+    const publicRooms = Object.values(rooms).filter(room => 
+      room.type === 'public' && 
+      room.status === 'waiting' && 
+      room.currentPlayers < room.maxPlayers
+    );
+
+    if (publicRooms.length === 0) {
+      roomsList.innerHTML = `
+        <div style="text-align: center; padding: 60px; color: var(--text-secondary);">
+          <div style="font-size: 3rem; margin-bottom: 20px;">🏁</div>
+          <div style="font-size: 1.2rem; margin-bottom: 10px;">Hozircha ochiq poygalar yo'q</div>
+          <div style="font-size: 1rem;">Birinchi bo'lib poyga yarating va boshqalarni mag'lub eting!</div>
+        </div>
+      `;
+      return;
+    }
+
+    roomsList.innerHTML = publicRooms.map(room => `
+      <div class="room-item">
+        <div class="room-info">
+          <div class="room-name">🏁 ${room.name}</div>
+          <div class="room-details">
+            <span>👥 ${room.currentPlayers}/${room.maxPlayers} racers</span>
+            <span>👑 Host: ${room.hostName}</span>
+            <span>⏱ ${room.gameSettings.time}s</span>
+            <span>🎮 ${room.gameSettings.difficulty}</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="joinRoomDirect('${room.code}')" style="padding: 12px 20px; font-size: 0.9rem;">
+          <span>🏁</span>
+          <span>join race</span>
+        </button>
+      </div>
+    `).join('');
+  }
+
+  // Join room directly
+  window.joinRoomDirect = async function(roomCode) {
+    try {
+      const roomRef = ref(db, `battleRooms/${roomCode}`);
+      const snapshot = await get(roomRef);
+      
+      if (!snapshot.exists()) {
+        showNotification('❌ Poyga topilmadi!', 'error');
+        return;
+      }
+
+      const roomData = snapshot.val();
+      
+      if (roomData.currentPlayers >= roomData.maxPlayers) {
+        showNotification('❌ Poyga to\'liq!', 'error');
+        return;
+      }
+
+      // Add player to room
+      const playerData = {
+        name: user.name,
+        phone: user.phone,
+        ready: false,
+        score: 0,
+        wpm: 0,
+        progress: 0,
+        position: roomData.currentPlayers + 1,
+        finished: false,
+        joinedAt: Date.now()
+      };
+
+      await set(ref(db, `battleRooms/${roomCode}/players/${user.phone}`), playerData);
+      await set(ref(db, `battleRooms/${roomCode}/currentPlayers`), roomData.currentPlayers + 1);
+
+      localStorage.setItem('battleRoomCode', roomCode);
+      window.location.href = 'battle-room.html';
+      
+    } catch (error) {
+      console.error('Error joining room:', error);
+      showNotification('❌ Poygaga qo\'shilishda xatolik!', 'error');
+    }
+  }
+
+  // Refresh rooms
+  window.refreshRooms = function() {
+    loadPublicRooms();
+    showNotification('🔄 Poygalar yangilandi!', 'success');
+  }
+
+  // Load room counts
+  function loadRoomCounts() {
+    const roomsRef = ref(db, 'battleRooms');
+    onValue(roomsRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const rooms = Object.values(snapshot.val());
+        const totalRooms = rooms.length;
+        const publicRooms = rooms.filter(room => room.type === 'public' && room.status === 'waiting').length;
+        
+        document.getElementById('roomCount').textContent = totalRooms;
+        document.getElementById('publicCount').textContent = publicRooms;
+      } else {
+        document.getElementById('roomCount').textContent = '0';
+        document.getElementById('publicCount').textContent = '0';
+      }
+    });
+  }
+
+  // Notification system
+  function showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    notification.textContent = message;
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+      notification.remove();
+    }, 4000);
+  }
+
+  // Close modals on outside click
+  document.querySelectorAll('.modal').forEach(modal => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+  });
+
+  // Auto-uppercase room code input
+  document.getElementById('roomCodeInput').addEventListener('input', (e) => {
+    e.target.value = e.target.value.toUpperCase();
+  });
+
+  // Initialize
+  loadUserStats();
+  loadRoomCounts();
+
+  // Simulate online count with more realistic numbers
+  setInterval(() => {
+    const baseCount = 15;
+    const variation = Math.floor(Math.random() * 10);
+    document.getElementById('onlineCount').textContent = baseCount + variation;
+  }, 5000);
+</script>
+
+<script>
+  function showInsult() {
+    alert("Urinma! Baribir hech nima qilolmaysan.\nKod senga emas! 🚫🤬");
+
+    document.body.innerHTML = `
+      <div style="display:flex;justify-content:center;align-items:center;height:100vh;background:black;color:crimson;font-size:30px;font-family:'Arial';text-align:center;padding:20px;">
+        <div>
+          <p>🚨 URINMA! 🚨</p>
+          <p>Sen nimani bosma, kodni ololmaysan!</p>
+          <p><b>Сайтни сносиман, бошқа қайтма!</b></p>
+          <p><i>你无论按什么键，都无法看到源代码！</i></p>
+          <p><u>Кодни олиш мумкин эмас, ахмоқ!</u></p>
+        </div>
+      </div>
+    `;
+  }
+
+  const blockedKeys = ['u', 'U', 'g', 'G', 'п', 'П', 'c', 'C', 's', 'S', 'i', 'I', 'j', 'J'];
+
+  window.addEventListener("keydown", function (e) {
+    const key = e.key.toLowerCase();
+    
+    if (
+      e.keyCode === 123 || 
+      (e.ctrlKey && blockedKeys.includes(e.key)) || 
+      (e.ctrlKey && e.shiftKey && blockedKeys.includes(e.key))
+    ) {
+      e.preventDefault();
+      showInsult();
+    }
+  });
+
+  window.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    showInsult();
+  });
+
+  document.addEventListener("copy", function (e) {
+    e.preventDefault();
+    showInsult();
+  });
+
+  (function devtoolsDetector() {
+    const detector = new Function("debugger");
+    setInterval(() => detector(), 100);
+  })();
+
+  if (window.top !== window.self) {
+    window.top.location = window.self.location;
+  }
+</script>
+
+<script src="js/protection.js"></script>
+
+</body>
+</html>

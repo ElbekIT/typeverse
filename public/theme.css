@@ -1,0 +1,227 @@
+/* ==========================================================================
+   QWAD — Global "HACKER / TERMINAL" theme override
+   Loaded last on every page so it overrides the existing per-page styles.
+   Matrix-green neon on pure black, monospace, scanlines + glow.
+   ========================================================================== */
+
+/* ---- Terminal palette --------------------------------------------------- */
+:root {
+  --bg-primary: #050806;
+  --bg-secondary: #0a0f0b;
+  --bg-tertiary: #0d140f;
+  --text-primary: #2bff88;
+  --text-secondary: #1f7d4d;
+  --accent: #2bff88;
+  --accent-dim: #169b54;
+  --accent-2: #00e5ff;
+  --caret: #2bff88;
+  --success: #2bff88;
+  --error: #ff3b5c;
+  --warning: #ffd23b;
+  --border: #123c25;
+  --radius: 0.25rem;
+  --glow: 0 0 6px rgba(43, 255, 136, 0.55), 0 0 14px rgba(43, 255, 136, 0.25);
+  --glow-soft: 0 0 10px rgba(43, 255, 136, 0.18);
+  --font-mono: "Roboto Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ---- Base --------------------------------------------------------------- */
+html, body {
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-mono) !important;
+  letter-spacing: 0.2px;
+}
+
+/* Subtle matrix grid + vignette behind everything */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(43, 255, 136, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(43, 255, 136, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+}
+
+/* Scanline overlay */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.18) 3px,
+    rgba(0, 0, 0, 0) 4px
+  );
+  opacity: 0.5;
+  animation: scan 8s linear infinite;
+}
+@keyframes scan {
+  0% { background-position-y: 0; }
+  100% { background-position-y: 100px; }
+}
+
+/* keep real content above overlays */
+body > * { position: relative; z-index: 1; }
+
+::selection {
+  background: var(--accent);
+  color: #02110a;
+}
+
+/* ---- Headings / text glow ---------------------------------------------- */
+h1, h2, h3, h4, .logo, .brand, [class*="title"], [class*="heading"] {
+  color: var(--accent) !important;
+  text-shadow: var(--glow);
+  letter-spacing: 1px;
+}
+
+a {
+  color: var(--accent-2) !important;
+  text-decoration: none;
+}
+a:hover { text-shadow: 0 0 8px rgba(0, 229, 255, 0.6); }
+
+/* ---- Cards / panels / containers --------------------------------------- */
+[class*="card"], [class*="panel"], [class*="box"], [class*="container"],
+[class*="modal"], [class*="menu"], .stat, .stats, section, aside,
+table, .table, [class*="list"] {
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--glow-soft);
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+button, .btn, [class*="button"], input[type="submit"], input[type="button"], a.button {
+  background: transparent !important;
+  color: var(--accent) !important;
+  border: 1px solid var(--accent-dim) !important;
+  border-radius: var(--radius) !important;
+  font-family: var(--font-mono) !important;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  transition: all 0.15s ease;
+  text-shadow: 0 0 4px rgba(43, 255, 136, 0.4);
+}
+button:hover, .btn:hover, [class*="button"]:hover,
+input[type="submit"]:hover, input[type="button"]:hover, a.button:hover {
+  background: rgba(43, 255, 136, 0.12) !important;
+  border-color: var(--accent) !important;
+  box-shadow: var(--glow);
+  color: #aaffcc !important;
+}
+button:active, .btn:active { transform: translateY(1px); }
+
+/* ---- Inputs / selects / textareas -------------------------------------- */
+input, select, textarea {
+  background: #02110a !important;
+  color: var(--accent) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  font-family: var(--font-mono) !important;
+  caret-color: var(--accent);
+}
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+  box-shadow: var(--glow);
+}
+input::placeholder, textarea::placeholder { color: var(--text-secondary) !important; }
+
+/* ---- Typing-test specific (Monkeytype-like word stream) ---------------- */
+[class*="word"], [class*="char"], [class*="letter"], #words, .typing, .text {
+  font-family: var(--font-mono) !important;
+}
+.correct, [class*="correct"] { color: var(--accent) !important; text-shadow: var(--glow-soft); }
+.incorrect, [class*="incorrect"], [class*="wrong"], .error {
+  color: var(--error) !important;
+  text-shadow: 0 0 6px rgba(255, 59, 92, 0.55);
+}
+.untyped, .pending, [class*="untyped"] { color: var(--text-secondary) !important; }
+.caret, [class*="caret"], .cursor {
+  background: var(--accent) !important;
+  box-shadow: var(--glow);
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---- Tables / rating board --------------------------------------------- */
+table { border-collapse: collapse !important; width: 100%; }
+th {
+  color: var(--accent) !important;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-bottom: 1px solid var(--accent-dim) !important;
+  text-shadow: var(--glow-soft);
+}
+td { color: #bfffdb !important; border-bottom: 1px solid var(--border) !important; }
+tr:hover td { background: rgba(43, 255, 136, 0.06) !important; }
+
+/* highlight current user / top ranks */
+[class*="rank-1"], [class*="gold"], [class*="first"] { color: var(--warning) !important; text-shadow: 0 0 8px rgba(255,210,59,.6); }
+[class*="me"], [class*="current"], .highlight { box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ---- Scrollbar ---------------------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: var(--accent-dim) var(--bg-primary); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb {
+  background: var(--accent-dim);
+  border-radius: 0;
+  box-shadow: var(--glow-soft);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ---- Images / avatars get a green tint frame --------------------------- */
+img[class*="avatar"], img[class*="photo"], .avatar img {
+  border: 1px solid var(--accent-dim) !important;
+  box-shadow: var(--glow-soft);
+  filter: saturate(1.05);
+}
+
+/* ==========================================================================
+   RESPONSIVE — unblock phones, the old site hid itself on small screens.
+   ========================================================================== */
+.mobile-block, #mobileBlock, [class*="mobile-block"], [class*="only-desktop"] {
+  display: none !important;
+}
+
+@media (max-width: 1024px) {
+  body { overflow-y: auto !important; height: auto !important; }
+}
+
+@media (max-width: 768px) {
+  :root { --radius: 0.2rem; }
+  body { font-size: 15px; }
+  header, nav, .nav, .navbar, .header {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+    padding: 0.6rem 0.8rem !important;
+  }
+  [class*="container"], main, section, .card, .panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  [class*="grid"], .stats, .row {
+    grid-template-columns: 1fr !important;
+    flex-direction: column !important;
+  }
+  h1, .logo { font-size: 1.4rem !important; }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
+  button, .btn { padding: 0.6rem 0.9rem !important; }
+}
+
+@media (max-width: 420px) {
+  body { font-size: 14px; }
+}

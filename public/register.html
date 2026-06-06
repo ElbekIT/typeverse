@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kirish - Tez Roq Yoz</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e2b714">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2c2c2c;
+      --bg-tertiary: #3c3c3c;
+      --text-primary: #e2b714;
+      --text-secondary: #646669;
+      --text-bright: #d1d0c5;
+      --accent: #e2b714;
+      --success: #4ade80;
+      --error: #ef4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      min-height: 100dvh;
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      color: var(--text-bright);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top bar (monkeytype style) */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 22px 28px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 1.5rem;
+      letter-spacing: -0.5px;
+    }
+
+    .brand .key {
+      font-size: 1.7rem;
+      line-height: 1;
+    }
+
+    .brand small {
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 0.75rem;
+      letter-spacing: 0;
+    }
+
+    /* Main */
+    .wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 10px 24px 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--bg-tertiary);
+      border-radius: 16px;
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .step-head {
+      text-align: center;
+      margin-bottom: 34px;
+    }
+
+    .step-emoji { font-size: 2.6rem; margin-bottom: 14px; }
+
+    h1 {
+      color: var(--text-bright);
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+    h1 .accent { color: var(--accent); }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Google button */
+    .google-btn {
+      width: 100%;
+      padding: 16px 18px;
+      border: 1px solid var(--bg-tertiary);
+      border-radius: 10px;
+      background: #fff;
+      color: #1f1f1f;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .google-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .google-btn svg { width: 20px; height: 20px; }
+
+    .form-group { margin-bottom: 22px; text-align: left; }
+
+    label {
+      display: block;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .input-row { position: relative; }
+
+    input {
+      width: 100%;
+      padding: 16px 18px;
+      border: 1px solid var(--bg-tertiary);
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 500;
+      background: var(--bg-primary);
+      color: var(--text-bright);
+      outline: none;
+      transition: all .2s;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input::placeholder { color: var(--text-secondary); font-weight: 400; }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(226,183,20,.12);
+    }
+
+    .toggle-pass {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 4px;
+    }
+
+    /* Password rules checklist */
+    .rules {
+      list-style: none;
+      margin: -6px 0 22px;
+      display: grid;
+      gap: 7px;
+    }
+    .rules li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      transition: color .2s;
+    }
+    .rules li .dot {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      flex-shrink: 0;
+      transition: all .2s;
+    }
+    .rules li.ok { color: var(--success); }
+    .rules li.ok .dot {
+      border-color: var(--success);
+      background: var(--success);
+      color: var(--bg-primary);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 16px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .25s;
+      background: var(--accent);
+      color: var(--bg-primary);
+      font-family: 'JetBrains Mono', monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn:hover:not(:disabled) {
+      background: #d4a813;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(226,183,20,.3);
+    }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .account-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-primary);
+      border: 1px solid var(--bg-tertiary);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 24px;
+    }
+    .account-chip img {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .account-chip .meta { overflow: hidden; }
+    .account-chip .meta b {
+      display: block;
+      color: var(--text-bright);
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .account-chip .meta span {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+    .switch-link {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      margin: 26px 0;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--bg-tertiary);
+    }
+
+    /* features */
+    .features {
+      margin-top: 30px;
+      padding-top: 24px;
+      border-top: 1px solid var(--bg-tertiary);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+    .feature-icon { font-size: 1.05rem; }
+
+    .loading {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(0,0,0,.25);
+      border-radius: 50%;
+      border-top-color: var(--bg-primary);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .notification {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-secondary);
+      color: var(--text-bright);
+      padding: 14px 22px;
+      border-radius: 10px;
+      font-weight: 500;
+      z-index: 1000;
+      border: 1px solid var(--bg-tertiary);
+      font-size: 0.88rem;
+      max-width: 90vw;
+      text-align: center;
+      animation: slideDown .3s ease;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    .notification.error { border-color: var(--error); color: var(--error); }
+    .notification.success { border-color: var(--success); color: var(--success); }
+
+    .footnote {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      margin-top: 18px;
+      line-height: 1.5;
+    }
+
+    /* Responsive — works great on phone & desktop */
+    @media (max-width: 560px) {
+      .topbar { padding: 18px 18px; }
+      .brand { font-size: 1.25rem; }
+      .wrap { padding: 4px 16px 40px; }
+      .card { padding: 32px 22px; border-radius: 14px; }
+      h1 { font-size: 1.5rem; }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="key">⌨️</span>
+      <div>
+        tez roq yoz
+        <small style="display:block;">o'zbekcha typing</small>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card">
+
+      <!-- STEP 1: Google sign in -->
+      <section id="stepGoogle">
+        <div class="step-head">
+          <div class="step-emoji">🎯</div>
+          <h1>Xush <span class="accent">kelibsiz</span></h1>
+          <p class="subtitle">Davom etish uchun Google orqali kiring</p>
+        </div>
+
+        <button class="google-btn" id="googleBtn" type="button">
+          <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.4 29.3 35.5 24 35.5c-6.3 0-11.5-5.1-11.5-11.5S17.7 12.5 24 12.5c2.9 0 5.6 1.1 7.6 2.9l5.7-5.7C33.6 6.5 29 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.4-.4-3.5z"/>
+            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12.5 24 12.5c2.9 0 5.6 1.1 7.6 2.9l5.7-5.7C33.6 6.5 29 4.5 24 4.5 16.3 4.5 9.7 8.8 6.3 14.7z"/>
+            <path fill="#4CAF50" d="M24 43.5c5.2 0 9.8-2 13.3-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.1 2.4-5.3 0-9.7-3.1-11.3-7.5l-6.5 5C9.6 39.1 16.2 43.5 24 43.5z"/>
+            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2c-.4.4 6.6-4.8 6.6-14.8 0-1.2-.1-2.4-.4-3.5z"/>
+          </svg>
+          <span>Google bilan kirish</span>
+        </button>
+
+        <div class="features">
+          <div class="feature-item"><span class="feature-icon">⚡</span><span>Professional typing</span></div>
+          <div class="feature-item"><span class="feature-icon">🏆</span><span>Global reyting</span></div>
+          <div class="feature-item"><span class="feature-icon">⚔️</span><span>Online jang</span></div>
+          <div class="feature-item"><span class="feature-icon">📊</span><span>Batafsil statistika</span></div>
+        </div>
+
+        <p class="footnote">Kirish orqali siz xizmat shartlariga rozilik bildirasiz.</p>
+      </section>
+
+      <!-- STEP 2: Create account (new user) -->
+      <section id="stepRegister" class="hidden">
+        <div class="step-head">
+          <div class="step-emoji">✨</div>
+          <h1>Akkaunt <span class="accent">yaratish</span></h1>
+          <p class="subtitle">Nik va parol tanlang. Bu keyingi kirishlar uchun kerak bo'ladi.</p>
+        </div>
+
+        <div class="account-chip">
+          <img id="regAvatar" alt="" />
+          <div class="meta">
+            <b id="regName"></b>
+            <span id="regEmail"></span>
+          </div>
+          <button class="switch-link" type="button" onclick="signOutGoogle()">almashtirish</button>
+        </div>
+
+        <form id="registerForm" autocomplete="off">
+          <div class="form-group">
+            <label for="nickname">Nickname</label>
+            <input type="text" id="nickname" placeholder="masalan: speed_demon" maxlength="20" autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label for="password">Parol</label>
+            <div class="input-row">
+              <input type="password" id="password" placeholder="Kuchli parol kiriting" autocomplete="new-password" />
+              <button type="button" class="toggle-pass" data-target="password">👁️</button>
+            </div>
+          </div>
+
+          <ul class="rules" id="rules">
+            <li data-rule="len"><span class="dot">✓</span> Kamida 8 ta belgi</li>
+            <li data-rule="upper"><span class="dot">✓</span> Katta harf (A-Z)</li>
+            <li data-rule="lower"><span class="dot">✓</span> Kichik harf (a-z)</li>
+            <li data-rule="digit"><span class="dot">✓</span> Raqam (0-9)</li>
+            <li data-rule="symbol"><span class="dot">✓</span> Belgi (!@#$...)</li>
+          </ul>
+
+          <button type="submit" class="btn" id="registerBtn" disabled>
+            <span>🚀</span><span>Akkaunt yaratish</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- STEP 3: Login (returning user) -->
+      <section id="stepLogin" class="hidden">
+        <div class="step-head">
+          <div class="step-emoji">👋</div>
+          <h1>Qaytib <span class="accent">keldingiz</span></h1>
+          <p class="subtitle">Davom etish uchun parolingizni kiriting</p>
+        </div>
+
+        <div class="account-chip">
+          <img id="loginAvatar" alt="" />
+          <div class="meta">
+            <b id="loginNick"></b>
+            <span id="loginEmail"></span>
+          </div>
+          <button class="switch-link" type="button" onclick="signOutGoogle()">almashtirish</button>
+        </div>
+
+        <form id="loginForm" autocomplete="off">
+          <div class="form-group">
+            <label for="loginPassword">Parol</label>
+            <div class="input-row">
+              <input type="password" id="loginPassword" placeholder="Parolingiz" autocomplete="current-password" />
+              <button type="button" class="toggle-pass" data-target="loginPassword">👁️</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn" id="loginBtn">
+            <span>🔓</span><span>Kirish</span>
+          </button>
+        </form>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getDatabase, ref, get, set, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "REPLACE_WITH_YOUR_FIREBASE_API_KEY",
+      authDomain: "typinguz.firebaseapp.com",
+      databaseURL: "https://typinguz-default-rtdb.firebaseio.com",
+      projectId: "typinguz",
+      storageBucket: "typinguz.firebasestorage.app",
+      messagingSenderId: "210384684816",
+      appId: "1:210384684816:web:c837c0a6b8c925c96a0795",
+      measurementId: "G-NVSXD320C7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const provider = new GoogleAuthProvider();
+
+    // Already logged into the app (local session)? go straight in.
+    if (localStorage.getItem("sozUser")) {
+      window.location.href = "index.html";
+    }
+
+    let googleUser = null; // current google account
+
+    /* ---------- helpers ---------- */
+    function notify(msg, type = "info") {
+      const n = document.createElement("div");
+      n.className = `notification ${type}`;
+      n.textContent = msg;
+      document.body.appendChild(n);
+      setTimeout(() => n.remove(), 3500);
+    }
+
+    function show(stepId) {
+      ["stepGoogle", "stepRegister", "stepLogin"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== stepId);
+      });
+    }
+
+    // SHA-256 hash for password storage (RTDB has no built-in password auth)
+    async function hashPassword(password) {
+      const enc = new TextEncoder().encode(password + "::tezroqyoz");
+      const buf = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buf))
+        .map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    const passwordRules = {
+      len:    p => p.length >= 8,
+      upper:  p => /[A-Z]/.test(p),
+      lower:  p => /[a-z]/.test(p),
+      digit:  p => /[0-9]/.test(p),
+      symbol: p => /[^A-Za-z0-9]/.test(p),
+    };
+
+    function validatePassword(p) {
+      return Object.values(passwordRules).every(fn => fn(p));
+    }
+
+    // Persist the app session in the SAME shape the rest of the site expects.
+    // The whole site keys users by `user.phone`, so we store the stable Google UID there.
+    function saveSession(uid, nickname, email, photo) {
+      const user = {
+        name: nickname,
+        phone: uid,        // identifier used across all pages (DB key)
+        uid,
+        email,
+        photo: photo || "",
+        registeredAt: Date.now()
+      };
+      localStorage.setItem("sozUser", JSON.stringify(user));
+    }
+
+    /* ---------- Google sign-in ---------- */
+    document.getElementById("googleBtn").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        console.error(e);
+        if (e.code === "auth/popup-closed-by-user") {
+          notify("Kirish bekor qilindi.", "error");
+        } else if (e.code === "auth/unauthorized-domain") {
+          notify("Bu domen Firebase'da ruxsat etilmagan.", "error");
+        } else {
+          notify("Google bilan kirishda xatolik yuz berdi.", "error");
+        }
+      }
+    });
+
+    window.signOutGoogle = async function () {
+      await signOut(auth);
+      googleUser = null;
+      show("stepGoogle");
+    };
+
+    function defaultAvatar(seed) {
+      const s = encodeURIComponent(seed || "user");
+      return `https://api.dicebear.com/7.x/identicon/svg?seed=${s}&backgroundColor=2c2c2c`;
+    }
+
+    // React to auth state — decide register vs login
+    onAuthStateChanged(auth, async (gUser) => {
+      if (!gUser) { show("stepGoogle"); return; }
+      googleUser = gUser;
+
+      const uid = gUser.uid;
+      const email = gUser.email || "";
+      const photo = gUser.photoURL || "";
+
+      let record = null;
+      try {
+        const snap = await get(ref(db, `users/${uid}`));
+        record = snap.exists() ? snap.val() : null;
+      } catch (e) {
+        console.error(e);
+      }
+
+      if (record && record.passwordHash) {
+        // Returning user → ask for password
+        document.getElementById("loginAvatar").src = photo || defaultAvatar(record.name || email);
+        document.getElementById("loginNick").textContent = record.name || "Foydalanuvchi";
+        document.getElementById("loginEmail").textContent = email;
+        show("stepLogin");
+      } else {
+        // New user → choose nickname + password
+        document.getElementById("regAvatar").src = photo || defaultAvatar(gUser.displayName || email);
+        document.getElementById("regName").textContent = gUser.displayName || "Yangi foydalanuvchi";
+        document.getElementById("regEmail").textContent = email;
+        const nick = document.getElementById("nickname");
+        if (!nick.value && gUser.displayName) {
+          nick.value = gUser.displayName.replace(/\s+/g, "_").toLowerCase().slice(0, 20);
+        }
+        show("stepRegister");
+      }
+    });
+
+    /* ---------- password rule UI ---------- */
+    const passInput = document.getElementById("password");
+    const registerBtn = document.getElementById("registerBtn");
+
+    function refreshRegisterState() {
+      const p = passInput.value;
+      let allOk = true;
+      document.querySelectorAll("#rules li").forEach(li => {
+        const rule = li.getAttribute("data-rule");
+        const ok = passwordRules[rule](p);
+        li.classList.toggle("ok", ok);
+        if (!ok) allOk = false;
+      });
+      const nickOk = document.getElementById("nickname").value.trim().length >= 2;
+      registerBtn.disabled = !(allOk && nickOk);
+    }
+
+    passInput.addEventListener("input", refreshRegisterState);
+    document.getElementById("nickname").addEventListener("input", refreshRegisterState);
+
+    // show/hide password toggles
+    document.querySelectorAll(".toggle-pass").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const t = document.getElementById(btn.getAttribute("data-target"));
+        t.type = t.type === "password" ? "text" : "password";
+        btn.textContent = t.type === "password" ? "👁️" : "🙈";
+      });
+    });
+
+    /* ---------- register submit ---------- */
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!googleUser) return;
+
+      const nickname = document.getElementById("nickname").value.trim();
+      const password = passInput.value;
+
+      if (nickname.length < 2) return notify("Nickname kamida 2 ta belgidan iborat bo'lsin.", "error");
+      if (!validatePassword(password)) return notify("Parol talablarga javob bermaydi.", "error");
+
+      registerBtn.disabled = true;
+      registerBtn.innerHTML = '<span class="loading"></span><span>Yaratilmoqda...</span>';
+
+      try {
+        const uid = googleUser.uid;
+        const passwordHash = await hashPassword(password);
+        await set(ref(db, `users/${uid}`), {
+          name: nickname,
+          nickname,
+          uid,
+          phone: uid,
+          email: googleUser.email || "",
+          photo: googleUser.photoURL || "",
+          passwordHash,
+          provider: "google",
+          createdAt: serverTimestamp(),
+          bestScore: 0,
+          maxWPM: 0,
+          gamesPlayed: 0
+        });
+
+        saveSession(uid, nickname, googleUser.email || "", googleUser.photoURL || "");
+        registerBtn.innerHTML = '<span>✅</span><span>Tayyor!</span>';
+        registerBtn.style.background = "var(--success)";
+        notify("Akkaunt yaratildi! 🎉", "success");
+        setTimeout(() => (window.location.href = "index.html"), 900);
+      } catch (err) {
+        console.error(err);
+        notify("Saqlashda xatolik. Qayta urinib ko'ring.", "error");
+        registerBtn.disabled = false;
+        registerBtn.innerHTML = '<span>🚀</span><span>Akkaunt yaratish</span>';
+      }
+    });
+
+    /* ---------- login submit ---------- */
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!googleUser) return;
+
+      const loginBtn = document.getElementById("loginBtn");
+      const password = document.getElementById("loginPassword").value;
+      if (!password) return notify("Parolni kiriting.", "error");
+
+      loginBtn.disabled = true;
+      loginBtn.innerHTML = '<span class="loading"></span><span>Tekshirilmoqda...</span>';
+
+      try {
+        const uid = googleUser.uid;
+        const snap = await get(ref(db, `users/${uid}`));
+        const record = snap.exists() ? snap.val() : null;
+        const inputHash = await hashPassword(password);
+
+        if (record && record.passwordHash === inputHash) {
+          saveSession(uid, record.name || record.nickname, googleUser.email || "", googleUser.photoURL || "");
+          loginBtn.innerHTML = '<span>✅</span><span>Kirildi!</span>';
+          loginBtn.style.background = "var(--success)";
+          notify("Xush kelibsiz! 👋", "success");
+          setTimeout(() => (window.location.href = "index.html"), 800);
+        } else {
+          notify("Parol noto'g'ri.", "error");
+          loginBtn.disabled = false;
+          loginBtn.innerHTML = '<span>🔓</span><span>Kirish</span>';
+        }
+      } catch (err) {
+        console.error(err);
+        notify("Kirishda xatolik. Qayta urinib ko'ring.", "error");
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = '<span>🔓</span><span>Kirish</span>';
+      }
+    });
+  </script>
+</body>
+</html>
