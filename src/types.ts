@@ -1,150 +1,138 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+export enum Language {
+  ENGLISH = 'en',
+  UZBEK = 'uz',
+  TURKISH = 'tr',
+  RUSSIAN = 'ru'
+}
 
-export interface UserProfile {
+export enum Theme {
+  CARBON = 'carbon',
+  CYBERPUNK = 'cyberpunk',
+  NORD = 'nord',
+  SERIKA_DARK = 'serika_dark',
+  MOUSTACHE = 'moustache'
+}
+
+export enum CaretStyle {
+  LINE = 'line',
+  BLOCK = 'block',
+  UNDERLINE = 'underline',
+  HIDDEN = 'hidden'
+}
+
+export interface KeyboardHeatmap {
+  mostUsedKeys: Record<string, number>;
+  mostMistypedKeys: Record<string, number>;
+}
+
+export interface ActivityLog {
+  [date: string]: number; // e.g. "2026-06-06": 12 (number of sessions completed)
+}
+
+export interface UserStats {
   uid: string;
   username: string;
   email: string;
-  avatarUrl: string;
-  avatarType: 'google' | 'built_in' | 'none';
-  country: 'Uzbekistan' | 'Kazakhstan' | 'Turkey' | 'Russia' | 'Other';
-  role: 'ROLE_USER' | 'ROLE_OWNER';
-  createdAt: string;
-  isBanned: boolean;
-  banReason?: string;
-  warningCount: number;
-  warnings: Array<{
-    id: string;
-    reason: string;
-    timestamp: string;
-  }>;
-  xp: number;
+  country: 'Uzbekistan' | 'Kazakhstan' | 'Turkey' | 'Russia' | 'Global';
   level: number;
-  title: string;
-  bestWpm: number;
+  xp: number;
+  streak: number;
+  lastActive: string;
+  gamesPlayed: number;
   avgWpm: number;
-  bestAccuracy: number;
-  avgAccuracy: number;
-  totalTests: number;
-  totalWords: number;
-  totalCharacters: number;
-  totalTypingHours: number;
-  currentStreak: number;
-  maxStreak: number;
-  lastActiveDate?: string;
-  bannedAt?: string;
-}
-
-export type TypingMode = 'time' | 'words';
-
-export interface TypingStats {
-  wpm: number;
-  rawWpm: number;
-  accuracy: number;
-  correctChars: number;
-  incorrectChars: number;
-  extraChars: number;
-  missedChars: number;
-  totalKeypresses: number;
-  timeTaken: number;
-  mode: TypingMode;
-  modeValue: number;
-  wpmHistory: number[];
-  accuracyHistory: number[];
-  errorsByChar: Record<string, number>;
-  heatmap: Record<string, number>;
-}
-
-export interface Achievement {
-  id: string;
-  category: 'wpm' | 'tests' | 'accuracy' | 'streak' | 'interactive' | 'special';
-  title: string;
-  description: string;
-  requirement: number;
-  unlockedAt?: string;
-}
-
-export interface Badge {
-  id: string;
-  name: string;
-  description: string;
-  rarity: 'Common' | 'Rare' | 'Epic' | 'Legendary';
-  icon: string;
-  color: string;
-  unlockedAt?: string;
-}
-
-export interface BattleRoom {
-  id: string;
-  code: string;
-  hostUid: string;
-  hostUsername: string;
-  status: 'lobby' | 'countdown' | 'racing' | 'completed';
-  isPrivate: boolean;
+  bestWpm: number;
+  keyboardHeatmap?: KeyboardHeatmap;
+  activityLog?: ActivityLog;
+  isBanned?: boolean;
+  warnings?: string[];
   createdAt: string;
-  textToType: string;
-  players: Record<string, {
-    uid: string;
-    username: string;
-    avatarUrl: string;
-    country: string;
-    progress: number; // 0 to 1
-    wpm: number;
-    accuracy: number;
-    isFinished: boolean;
-    finishedAt?: string;
-  }>;
-  startTime?: string;
-  duration: number; // in seconds, default 60
+  // Custom customizer configurations
+  theme?: Theme;
+  font?: string;
+  fontSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  soundEnabled?: boolean;
+  caretStyle?: CaretStyle;
+  language?: Language;
 }
 
-export interface SystemNotification {
-  id: string;
-  recipientUid: string;
-  type: 'friend_request' | 'battle_invite' | 'achievement_unlocked' | 'tournament_event' | 'warning';
-  title: string;
-  message: string;
-  createdAt: string;
-  read: boolean;
-  metadata?: Record<string, any>;
+export interface FriendRelation {
+  friendId: string;
+  friendUsername: string;
+  friendCountry: string;
+  status: 'pending_sent' | 'pending_received' | 'friends' | 'following';
+  updatedAt: string;
 }
 
-export interface FollowerRecord {
-  uid: string;
-  followedUid: string;
-  createdAt: string;
+export interface ReplayAction {
+  char: string;
+  time: number; // millisecond timestamp relative to start
+  type: 'input' | 'delete' | 'correct' | 'error';
+  index: number;
 }
 
-export interface FriendRecord {
-  id: string;
-  userA: string;
-  userB: string;
-  status: 'pending' | 'accepted';
-  senderUid: string;
-  createdAt: string;
-}
-
-export interface AntiCheatLog {
-  id: string;
-  uid: string;
+export interface TypingRecord {
+  recordId: string;
+  userId: string;
   username: string;
-  testWpm: number;
-  testAccuracy: number;
-  reason: string;
-  rhythmVariance: number;
-  impossibleWpm: boolean;
-  correctionsCount: number;
-  timestamp: string;
-  keyDelaysStdDev: number;
-  userAgent: string;
+  wpm: number;
+  accuracy: number;
+  duration: 15 | 30 | 60 | 120;
+  country: string;
+  createdAt: string;
+  replayData?: ReplayAction[];
 }
 
-export interface GlobalAnnouncement {
-  id: string;
-  authorEmail: string;
-  message: string;
+export interface BattleInvite {
+  battleId: string;
+  hostId: string;
+  hostUsername: string;
+  opponentId: string;
+  opponentUsername: string;
+  status: 'waiting' | 'active' | 'completed';
+  textToType: string;
+  hostWpm: number;
+  hostProgress: number;
+  opponentWpm: number;
+  opponentProgress: number;
+  winnerId?: string;
   createdAt: string;
-  active: boolean;
+  updatedAt: string;
+}
+
+export interface UserNotification {
+  notificationId: string;
+  recipientId: string;
+  senderId: string;
+  senderName: string;
+  type: 'friend_request' | 'friend_accept' | 'battle_invite' | 'battle_started' | 'achievement' | 'warning' | 'report_action';
+  relatedId?: string;
+  status: 'unread' | 'read';
+  createdAt: string;
+}
+
+export interface ReportItem {
+  reportId: string;
+  reporterId: string;
+  reporterUsername: string;
+  reportedId: string;
+  reportedUsername: string;
+  type: 'cheating' | 'offensive_username' | 'spam';
+  reason: string;
+  analysis?: {
+    wpm: number;
+    consistencyScore: number;
+    isFlaggedByAntiCheat: boolean;
+    flagReason?: string;
+  };
+  status: 'pending' | 'resolved';
+  createdAt: string;
+}
+
+export interface AntiCheatMetrics {
+  typingRhythmConsistency: number; // consistency coefficient
+  minKeyDelay: number; // in ms
+  maxWpm: number;
+  reactionTime: number; // ms to start typing second word
+  impossibleWpmFlag: boolean;
+  botPatternDetected: boolean;
 }

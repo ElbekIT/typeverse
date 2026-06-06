@@ -1,6 +1,6 @@
 {
   "name": "Typeverse",
-  "description": "Next-Generation premium typing platform featuring real-time mechanical sound feedback and cognitive anti-cheat mathematical telemetry.",
+  "description": "Premium multi-user typing arena and competitive test suite including customized caret styling, sound effects synthesis, realtime duels lobbies, and advanced anti-cheat rhythm tracking.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

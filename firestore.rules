@@ -2,26 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global Safety Net (First Rule Rulebook requirement)
+    // Default deny
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Phase 3: Primitive Definitions
+    // Standard primitives
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isOwner() {
-      return isSignedIn() && request.auth.token.email == "yuldashivagavharoy@gmail.com";
-    }
-
-    function isUserSelf(userId) {
+    function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == "yuldashivagavharoy@gmail.com" && request.auth.token.email_verified == true)
+      );
     }
 
     function incoming() {
@@ -32,79 +31,107 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // --- Users Path Verification ---
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entities Validation
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() <= 128
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 30
+        && data.email is string && data.email.size() <= 200
+        && data.country is string && (data.country == "Uzbekistan" || data.country == "Kazakhstan" || data.country == "Turkey" || data.country == "Russia" || data.country == "Global")
+        && data.level is int && data.level >= 1
+        && data.xp is int && data.xp >= 0
+        && data.streak is int && data.streak >= 0;
+    }
+
+    function isValidRecord(data) {
+      return data.recordId is string && data.recordId.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.username is string && data.username.size() <= 30
+        && data.wpm is number && data.wpm >= 0 && data.wpm <= 350
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.duration is int && (data.duration == 15 || data.duration == 30 || data.duration == 60 || data.duration == 120)
+        && data.country is string;
+    }
+
+    function isValidBattle(data) {
+      return data.battleId is string && data.battleId.size() <= 128
+        && data.hostId is string && data.hostId.size() <= 128
+        && data.status is string && (data.status == "waiting" || data.status == "active" || data.status == "completed")
+        && data.textToType is string && data.textToType.size() > 0;
+    }
+
+    function isValidFriend(data) {
+      return data.userId is string && data.userId.size() <= 128
+        && data.friendId is string && data.friendId.size() <= 128
+        && data.status is string && (data.status == "pending_sent" || data.status == "pending_received" || data.status == "friends" || data.status == "following");
+    }
+
+    function isValidNotification(data) {
+      return data.notificationId is string && data.notificationId.size() <= 128
+        && data.recipientId is string && data.recipientId.size() <= 128
+        && data.type is string && (data.type == "friend_request" || data.type == "friend_accept" || data.type == "battle_invite" || data.type == "battle_started" || data.type == "achievement" || data.type == "warning" || data.type == "report_action")
+        && data.status is string && (data.status == "unread" || data.status == "read");
+    }
+
+    function isValidReport(data) {
+      return data.reportId is string && data.reportId.size() <= 128
+        && data.reporterId is string && data.reporterId.size() <= 128
+        && data.reportedId is string && data.reportedId.size() <= 128
+        && data.type is string && (data.type == "cheating" || data.type == "offensive_username" || data.type == "spam")
+        && data.reason is string && data.reason.size() <= 1000
+        && data.status is string && (data.status == "pending" || data.status == "resolved");
+    }
+
+    // Rules matching
     match /users/{userId} {
-      // Profiles are publicly browseable (e.g. for user details or leaderboards)
+      allow read: if true;
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if (isOwner(userId) && isValidUser(incoming()) && (incoming().isBanned == existing().isBanned || isAdmin())) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /friends/{friendId} {
+        allow read: if isSignedIn();
+        allow create: if (isOwner(userId) || isOwner(friendId)) && isValidFriend(incoming());
+        allow update: if (isOwner(userId) || isOwner(friendId)) && isValidFriend(incoming());
+        allow delete: if isOwner(userId) || isOwner(friendId) || isAdmin();
+      }
+    }
+
+    match /battles/{battleId} {
       allow read: if isSignedIn();
-      
-      // Creating profiles must conform to initial schema and cannot self-assign role or bans
-      allow create: if isSignedIn() && isUserSelf(userId) && isValidId(userId)
-        && incoming().uid == userId
-        && incoming().role == 'ROLE_USER'
-        && incoming().isBanned == false
-        && incoming().warningCount == 0
-        && incoming().xp == 0
-        && incoming().level == 1
-        && incoming().username.size() >= 3 && incoming().username.size() <= 20
-        && incoming().createdAt is string;
-
-      // Existing users can only change non-critical values (e.g., stats, theme, country, active title)
-      allow update: if isSignedIn() && (
-        isOwner() || (
-          isUserSelf(userId)
-          && incoming().role == existing().role
-          && incoming().isBanned == existing().isBanned
-          && incoming().warningCount == existing().warningCount
-          && incoming().email == existing().email
-          && (incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'level', 'title', 'bestWpm', 'avgWpm', 'bestAccuracy', 'avgAccuracy', 'totalTests', 'totalWords', 'totalCharacters', 'totalTypingHours', 'currentStreak', 'maxStreak', 'lastActiveDate', 'avatarUrl', 'avatarType', 'country']))
-        )
-      );
-
-      allow delete: if isOwner();
+      allow create: if isSignedIn() && isValidBattle(incoming()) && incoming().hostId == request.auth.uid;
+      allow update: if isSignedIn() && isValidBattle(incoming()) && (incoming().hostId == request.auth.uid || incoming().opponentId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
     }
 
-    // --- Typing Tests Verification ---
-    match /tests/{testId} {
+    match /records/{recordId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidRecord(incoming()) && incoming().userId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if isSignedIn() && isValidNotification(incoming());
+      allow update: if isSignedIn() && resource.data.recipientId == request.auth.uid && isValidNotification(incoming());
+      allow delete: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && isValidReport(incoming()) && incoming().reporterId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Admins helper collection
+    match /admins/{adminId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidId(testId)
-        && incoming().uid == request.auth.uid
-        && incoming().wpm >= 0 && incoming().wpm < 300 // Absolute upper human bound is ~250-290 WPM
-        && incoming().accuracy >= 0.0 && incoming().accuracy <= 100.0
-        && incoming().timestamp is string;
-      allow update, delete: if isOwner();
-    }
-
-    // --- Battle Rooms Path Verification ---
-    match /rooms/{roomId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidId(roomId)
-        && incoming().hostUid == request.auth.uid
-        && incoming().status == 'lobby'
-        && incoming().duration <= 300;
-        
-      // Allow host to update state, players to update progress
-      allow update: if isSignedIn() && (
-        isOwner() || 
-        incoming().hostUid == existing().hostUid 
-      );
-      
-      allow delete: if isSignedIn() && existing().hostUid == request.auth.uid;
-    }
-
-    // --- System Notifications Path ---
-    match /notifications/{notifId} {
-      allow read: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
-      allow create: if isSignedIn(); // Users can send request alerts or trigger battles
-      allow update: if isSignedIn() && resource.data.recipientUid == request.auth.uid 
-        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
-      allow delete: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
-    }
-
-    // --- Anti Cheat Logs Path ---
-    match /anti_cheat_logs/{logId} {
-      allow read: if isOwner();
-      allow create: if isSignedIn(); // local detection layer can upload telemetry logs
-      allow update, delete: if isOwner();
+      allow write: if isAdmin();
     }
   }
 }
