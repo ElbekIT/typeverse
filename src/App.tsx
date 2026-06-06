@@ -1,637 +1,1188 @@
-import React, { useState, useEffect } from 'react';
-import { db, auth, googleProvider, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, getDocs, signInWithPopup, signOut, OperationType, handleFirestoreError, addDoc } from './firebase';
-import { UserStats, Theme, CaretStyle, Language, ReplayAction, UserNotification, TypingRecord, ReportItem } from './types';
-import TypingArea from './components/TypingArea';
-import BattleArea from './components/BattleArea';
-import Leaderboards from './components/Leaderboards';
-import RecordsHub from './components/RecordsHub';
-import Profile from './components/Profile';
-import OwnerDashboard from './components/OwnerDashboard';
-import NotificationsHub from './components/NotificationsHub';
-import SettingsPage from './components/SettingsPage';
-import { Sparkles, Trophy, User as UserIcon, Keyboard, Users, ShieldAlert, Award, Sliders, LogOut } from 'lucide-react';
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useState, useEffect } from 'react';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError
+} from './firebase';
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  collection,
+  onSnapshot,
+  getDocs,
+  query,
+  where,
+  limit,
+  orderBy,
+  addDoc,
+  deleteDoc
+} from 'firebase/firestore';
+import {
+  UserProfile,
+  TypingTest,
+  Friend,
+  FriendRequest,
+  RoomBattle,
+  AppNotification,
+  UserReport,
+  AntiCheatLog,
+  ModeratorWarning,
+  ModeratorBan,
+  PlatformSettings,
+  Tournament,
+  PersonalGoal,
+  OperationType,
+  PlayerProgress
+} from './types';
+import { TypingArea } from './components/typing/TypingArea';
+import { RoomBattleView } from './components/typing/RoomBattle';
+import { UserProfileView } from './components/profile/UserProfile';
+import { LeaderboardArea } from './components/leaderboard/LeaderboardArea';
+import { FriendSystem } from './components/friends/FriendSystem';
+import { SettingsArea, THEME_PRESETS } from './components/settings/SettingsArea';
+import { OwnerPanel } from './components/owner/OwnerPanel';
+import { checkNewAchievementsAndBadges } from './utils/achievements';
+import { Swords, Trophy, Users, Shield, User, Settings as GearIcon, LogOut, Sparkles, AlertTriangle, ShieldCheck, Zap } from 'lucide-react';
+
+const LEVEL_GROUPS = ["Beginner", "Intermediate", "Advanced", "Expert"];
+
+const BUILT_IN_AVATARS = ["👤", "🦊", "🐉", "🐱", "⚔️", "🤖", "🚀", "⚡"];
+
+const COUNTRIES = ["Uzbekistan", "Kazakhstan", "Turkey", "Russia", "Other"];
+
+const DEFAULT_SETTINGS: PlatformSettings = {
+  theme: 'carbon',
+  fontFamily: 'font-sans',
+  fontSize: 'text-base',
+  soundEffects: true,
+  caretStyle: 'smooth-line',
+  language: 'en'
+};
 
 export default function App() {
   const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<UserStats | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Registration modal states
-  const [needsReg, setNeedsReg] = useState(false);
+  // New Registration fields
+  const [showRegForm, setShowRegForm] = useState(false);
   const [regUsername, setRegUsername] = useState('');
-  const [regCountry, setRegCountry] = useState<'Uzbekistan' | 'Kazakhstan' | 'Turkey' | 'Russia' | 'Global'>('Uzbekistan');
+  const [regAvatar, setRegAvatar] = useState('👤');
+  const [regCountry, setRegCountry] = useState('Uzbekistan');
   const [regError, setRegError] = useState('');
 
-  // Routing and menus navigation states
-  const [currentTab, setCurrentTab] = useState<'typing' | 'battle' | 'leaderboards' | 'records' | 'settings' | 'owner' | 'profile'>('typing');
-  const [profileViewTarget, setProfileViewTarget] = useState<string>('');
+  // Primary navigation tabs
+  const [activeTab, setActiveTab] = useState<'home' | 'battles' | 'leaderboards' | 'friends' | 'profile' | 'settings' | 'owner'>('home');
+  const [selectedProfileUser, setSelectedProfileUser] = useState<UserProfile | null>(null);
 
-  // Monitor Google user identity
+  // Core typing selections
+  const [typingMode, setTypingMode] = useState<'time' | 'words'>('time');
+  const [typingValue, setTypingValue] = useState('30'); // Default 30s
+
+  // Live database collections state
+  const [tests, setTests] = useState<TypingTest[]>([]);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
+  const [battles, setBattles] = useState<RoomBattle[]>([]);
+  const [activeRoom, setActiveRoom] = useState<RoomBattle | null>(null);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [reports, setReports] = useState<UserReport[]>([]);
+  const [cheatLogs, setCheatLogs] = useState<AntiCheatLog[]>([]);
+  const [warnings, setWarnings] = useState<ModeratorWarning[]>([]);
+  const [bans, setBans] = useState<ModeratorBan[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [goals, setGoals] = useState<PersonalGoal[]>([]);
+
+  // Platform environment state
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+
+  // Settings
+  const [settings, setSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS);
+
+  // Initialize and persist User Session hooks
   useEffect(() => {
-    const unsub = auth.onAuthStateChanged(async (authUserData) => {
-      if (authUserData) {
-        setUser(authUserData);
-        // Find if profile statistics exist inside Firestore
-        try {
-          const docRef = doc(db, 'users', authUserData.uid);
-          const snap = await getDoc(docRef);
+    const unsubAuth = onAuthStateChanged(auth, async (u) => {
+      setUser(u);
+      if (u) {
+        // Look up registered document
+        const userRef = doc(db, 'users', u.uid);
+        const userSnap = await getDoc(userRef);
 
-          if (snap.exists()) {
-            setProfile(snap.data() as UserStats);
-            setNeedsReg(false);
-          } else {
-            // Need custom profile setup
-            setNeedsReg(true);
+        if (userSnap.exists()) {
+          const profileData = userSnap.data() as UserProfile;
+          // Check ban status immediately
+          if (profileData.status === 'banned') {
+            alert("This account is restricted for violations of typing integrity rules.");
+            setProfile(profileData);
+            setLoading(false);
+            return;
           }
-        } catch (e) {
-          console.warn("Error looking up profile documentation", e);
+          setProfile(profileData);
+          setShowRegForm(false);
+          syncUserCollections(u.uid);
+        } else {
+          // Unregistered Google Node
+          setShowRegForm(true);
         }
       } else {
-        setUser(null);
         setProfile(null);
+        setShowRegForm(false);
       }
       setLoading(false);
     });
 
-    return () => unsub();
-  }, []);
-
-  // Monitor URL profile hash routing link triggers, e.g. #/u/username
-  useEffect(() => {
-    const checkHash = () => {
-      const hash = window.location.hash;
-      if (hash.startsWith('#/u/')) {
-        const target = decodeURIComponent(hash.slice(4));
-        if (target) {
-          setProfileViewTarget(target);
-          setCurrentTab('profile');
-        }
-      }
-    };
-
-    window.addEventListener('hashchange', checkHash);
-    checkHash(); // run first cycle load check
-    return () => window.removeEventListener('hashchange', checkHash);
-  }, []);
-
-  const handleLogin = async () => {
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (e) {
-      console.error("Google authentication process error during popup execution", e);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-    } catch (e) {
-      console.warn("Sign out failure", e);
-    }
-  };
-
-  // Create user profile
-  const handleRegisterProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRegError('');
-
-    if (regUsername.trim().length < 3) {
-      setRegError('Username must contain at least 3 characters.');
-      return;
-    }
-
-    if (!regUsername.match('^[a-zA-Z0-9_\\-]+$')) {
-      setRegError('Username can only contain alphanumeric characters, underscores, and dashes.');
-      return;
-    }
-
-    try {
-      // Confirm username uniqueness first
-      const q = query(collection(db, 'users'), where('username', '==', regUsername.trim()));
-      const snap = await getDocs(q);
-
-      if (!snap.empty) {
-        setRegError('Username is already claimed by another typist.');
-        return;
-      }
-
-      // Create new profile record
-      const newProfile: UserStats = {
-        uid: user.uid,
-        username: regUsername.trim(),
-        email: user.email || '',
-        country: regCountry,
-        level: 1,
-        xp: 0,
-        streak: 1,
-        lastActive: new Date().toISOString(),
-        gamesPlayed: 0,
-        avgWpm: 0,
-        bestWpm: 0,
-        isBanned: false,
-        warnings: [],
-        createdAt: new Date().toISOString(),
-        theme: Theme.CARBON,
-        caretStyle: CaretStyle.LINE,
-        fontSize: 'md',
-        soundEnabled: true,
-        language: Language.ENGLISH,
-        keyboardHeatmap: { mostUsedKeys: {}, mostMistypedKeys: {} },
-        activityLog: {}
-      };
-
-      await setDoc(doc(db, 'users', user.uid), newProfile);
-      setProfile(newProfile);
-      setNeedsReg(false);
-    } catch (e) {
-      setRegError('Failed to persist profile configuration on Database.');
-      handleFirestoreError(e, OperationType.WRITE, `users/${user.uid}`);
-    }
-  };
-
-  // Complete Typing test stats recalculation triggers
-  const handleFinishTypingTest = async (wpm: number, accuracy: number, replay: ReplayAction[], antiCheatFlagged: boolean, flagReason?: string) => {
-    if (!profile) return;
-
-    // Dispatches Anti-Cheat incident records directly to Database if flagged
-    if (antiCheatFlagged) {
-      console.warn("Anti cheat systems flagged session write:", flagReason);
-      const reportId = `autora_${Date.now()}`;
-      await setDoc(doc(db, 'reports', reportId), {
-        reportId,
-        reporterId: 'system_anticheat',
-        reporterUsername: 'Typeverse Anti-Cheat Shield',
-        reportedId: profile.uid,
-        reportedUsername: profile.username,
-        type: 'cheating',
-        reason: `${flagReason || 'Irregular uniform millisecond typing lag records.'} (WPM speed peak: ${wpm})`,
-        status: 'pending',
-        createdAt: new Date().toISOString()
-      });
-
-      // Send warnings directly to profile warning list
-      const updatedWarnings = [...(profile.warnings || []), `Typeverse Shield flagged typing test speed peak: ${wpm} WPM on suspicious rhythm intervals.`];
-      await updateDoc(doc(db, 'users', profile.uid), {
-        warnings: updatedWarnings
-      });
-
-      // Send notifications directly to viewer Alerts desk
-      const notifId = `not_${Date.now()}`;
-      await setDoc(doc(db, 'notifications', notifId), {
-        notificationId: notifId,
-        recipientId: profile.uid,
-        senderId: 'system_security',
-        senderName: 'Security Desk',
-        type: 'warning',
-        status: 'unread',
-        createdAt: new Date().toISOString()
-      });
-
-      alert(`Session flagged by Typeverse Anti-Cheat Shield. Logs dispatch complete.`);
-      return;
-    }
-
-    // Standard high accuracy gains updates
-    const currentGainsXp = Math.round(wpm * 10);
-    const newXpTotal = (profile.xp || 0) + currentGainsXp;
-    // Every 1000 XP is a Level
-    const newLevel = Math.floor(newXpTotal / 1000) + 1;
-    const gainedLevelUps = newLevel > (profile.level || 1);
-
-    const matchHistoryCount = (profile.gamesPlayed || 0) + 1;
-    const computedAvgWpm = Math.round((((profile.avgWpm || 0) * (profile.gamesPlayed || 0)) + wpm) / matchHistoryCount);
-    const resolvedBestWpm = Math.max(profile.bestWpm || 0, wpm);
-
-    // Dynamic keyboard and activity heatmap calculation
-    const currentUsedKeys = { ...(profile.keyboardHeatmap?.mostUsedKeys || {}) };
-    const currentMistypedKeys = { ...(profile.keyboardHeatmap?.mostMistypedKeys || {}) };
-
-    replay.forEach((act) => {
-      if (act.char && act.char.length === 1) {
-        const c = act.char.toLowerCase();
-        if (act.type === 'correct') {
-          currentUsedKeys[c] = (currentUsedKeys[c] || 0) + 1;
-        } else if (act.type === 'error') {
-          currentMistypedKeys[c] = (currentMistypedKeys[c] || 0) + 1;
-        }
+    // Global settings sync checks
+    const unsubMain = onSnapshot(doc(db, 'settings', 'maintenance'), (docSnap) => {
+      if (docSnap.exists()) {
+        setMaintenanceMode(docSnap.data().active || false);
       }
     });
 
-    const todayDateStr = new Date().toISOString().split('T')[0];
-    const currentActivityLog = { ...(profile.activityLog || {}) };
-    currentActivityLog[todayDateStr] = (currentActivityLog[todayDateStr] || 0) + 1;
+    return () => {
+      unsubAuth();
+      unsubMain();
+    };
+  }, []);
 
-    // Evaluate calendar streak
-    let newStreak = profile.streak || 1;
-    const lastActiveDate = profile.lastActive ? profile.lastActive.split('T')[0] : '';
-    if (lastActiveDate && lastActiveDate !== todayDateStr) {
-      const lastDate = new Date(profile.lastActive);
-      const diffTime = Math.abs(new Date(todayDateStr).getTime() - lastDate.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) {
-        newStreak += 1;
-      } else if (diffDays > 1) {
-        newStreak = 1; // broken streak
+  // Synchronous listeners for Firestore updates
+  const syncUserCollections = (uid: string) => {
+    // 1. Tests Completed Query
+    const testsRef = collection(db, 'tests');
+    const testsQuery = query(testsRef, where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(50));
+    onSnapshot(testsQuery, (snap) => {
+      const records: TypingTest[] = [];
+      snap.forEach((d) => {
+        records.push({ id: d.id, ...d.data() } as TypingTest);
+      });
+      setTests(records);
+    });
+
+    // 2. Friend relation correlation lists
+    onSnapshot(collection(db, 'friends'), (snap) => {
+      const list: Friend[] = [];
+      snap.forEach((d) => {
+        const item = d.data();
+        if (item.userId === uid || item.friendId === uid) {
+          list.push({ id: d.id, ...item } as Friend);
+        }
+      });
+      setFriends(list);
+    });
+
+    // 3. Friend requests lists
+    onSnapshot(collection(db, 'friend_requests'), (snap) => {
+      const list: FriendRequest[] = [];
+      snap.forEach((d) => {
+        const item = d.data();
+        if ((item.senderId === uid || item.receiverId === uid) && item.status === 'pending') {
+          list.push({ id: d.id, ...item } as FriendRequest);
+        }
+      });
+      setPendingRequests(list);
+    });
+
+    // 4. Match battles rooms
+    onSnapshot(collection(db, 'rooms'), (snap) => {
+      const list: RoomBattle[] = [];
+      snap.forEach((d) => {
+        list.push({ id: d.id, ...d.data() } as RoomBattle);
+      });
+      setBattles(list);
+
+      // Synced Active Room tracker
+      if (activeRoom) {
+        const live = list.find((r) => r.id === activeRoom.id);
+        setActiveRoom(live || null);
       }
+    });
+
+    // 5. Notifications channel
+    onSnapshot(collection(db, 'notifications'), (snap) => {
+      const list: AppNotification[] = [];
+      snap.forEach((d) => {
+        const item = d.data();
+        if (item.uid === uid) {
+          list.push({ id: d.id, ...item } as AppNotification);
+        }
+      });
+      setNotifications(list);
+    });
+
+    // 6. Pull Global Users profiles to feed Leaderboards & Admin Search
+    onSnapshot(collection(db, 'users'), (snap) => {
+      const list: UserProfile[] = [];
+      snap.forEach((d) => {
+        list.push(d.data() as UserProfile);
+      });
+      setAllUsers(list);
+    });
+
+    // 7. Mod administrative listings (Locked strictly behind Owner Auth)
+    if (user?.email === 'yuldashivagavharoy@gmail.com') {
+      onSnapshot(collection(db, 'reports'), (snap) => {
+        const list: UserReport[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as UserReport));
+        setReports(list);
+      });
+
+      onSnapshot(collection(db, 'anti_cheat_logs'), (snap) => {
+        const list: AntiCheatLog[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as AntiCheatLog));
+        setCheatLogs(list.sort((a,b) => b.createdAt.localeCompare(a.createdAt)));
+      });
+
+      onSnapshot(collection(db, 'warnings'), (snap) => {
+        const list: ModeratorWarning[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as ModeratorWarning));
+        setWarnings(list);
+      });
+
+      onSnapshot(collection(db, 'bans'), (snap) => {
+        const list: ModeratorBan[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as ModeratorBan));
+        setBans(list);
+      });
     }
 
-    const updatedProfile: Partial<UserStats> = {
-      xp: newXpTotal,
-      level: newLevel,
-      gamesPlayed: matchHistoryCount,
-      avgWpm: computedAvgWpm,
-      bestWpm: resolvedBestWpm,
-      streak: newStreak,
-      lastActive: new Date().toISOString(),
-      keyboardHeatmap: {
-        mostUsedKeys: currentUsedKeys,
-        mostMistypedKeys: currentMistypedKeys
-      },
-      activityLog: currentActivityLog
-    };
+    onSnapshot(collection(db, 'tournaments'), (snap) => {
+      const list: Tournament[] = [];
+      snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Tournament));
+      setTournaments(list);
+    });
+  };
 
+  // Login handler
+  const handleLogin = async () => {
     try {
-      // 1. Update Profile Stats
-      await updateDoc(doc(db, 'users', profile.uid), updatedProfile);
-      setProfile((prev) => prev ? { ...prev, ...updatedProfile } : null);
-
-      // 2. Submit record to High Scores database
-      const recordId = `rec_${Date.now()}_${profile.uid.slice(0, 4)}`;
-      const payload: TypingRecord = {
-        recordId,
-        userId: profile.uid,
-        username: profile.username,
-        wpm,
-        accuracy,
-        duration: 15, // standard duration representation
-        country: profile.country,
-        createdAt: new Date().toISOString(),
-        replayData: replay.slice(0, 500) // keep first 500 keystrokes arrays compact
-      };
-
-      await setDoc(doc(db, 'records', recordId), payload);
-
-      // Dispatch Achievement alert notification if milestone achieved
-      if (gainedLevelUps) {
-        const achId = `achnot_${Date.now()}`;
-        await setDoc(doc(db, 'notifications', achId), {
-          notificationId: achId,
-          recipientId: profile.uid,
-          senderId: 'system_milestones',
-          senderName: 'Academy Master',
-          type: 'achievement',
-          status: 'unread',
-          createdAt: new Date().toISOString()
-        });
-      }
-    } catch (e) {
-      console.error('Error saving typing records', e);
+      setLoading(true);
+      await signInWithPopup(auth, googleProvider);
+    } catch (e: any) {
+      alert(`Google Login Failure: ${e.message}`);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Sync settings profile modifications
-  const handleUpdateSettings = async (updates: Partial<UserStats>) => {
-    if (!profile) return;
+  // Sign out handler
+  const handleLogout = async () => {
+    await signOut(auth);
+    setProfile(null);
+    setUser(null);
+    setActiveRoom(null);
+  };
+
+  // Handle user submit registration
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegError('');
+    const targetUsr = regUsername.toLowerCase().trim();
+
+    if (!targetUsr || targetUsr.length < 3) {
+      setRegError("Username must contains 3 or more letters.");
+      return;
+    }
+
     try {
-      await updateDoc(doc(db, 'users', profile.uid), updates);
-      setProfile((prev) => prev ? { ...prev, ...updates } : null);
-    } catch (e) {
+      setLoading(true);
+      // Double check uniqueness validation in standard user documents
+      const usersRef = collection(db, 'users');
+      const qCheck = query(usersRef, where('username', '==', targetUsr));
+      const qSnap = await getDocs(qCheck);
+
+      if (!qSnap.empty) {
+        setRegError("This username is already taken. Try choosing a distinct moniker!");
+        return;
+      }
+
+      // Automatically declare Owner rights based on direct mail rules matching specifications
+      const isOwnerMail = user?.email === 'yuldashivagavharoy@gmail.com';
+
+      const freshProfile: UserProfile = {
+        uid: user.uid,
+        username: targetUsr,
+        email: user.email,
+        avatar: regAvatar === 'skip' ? user.photoURL || '' : regAvatar,
+        banner: 'from-slate-900 via-purple-950 to-indigo-950',
+        country: regCountry,
+        joinedAt: new Date().toISOString(),
+        xp: 0,
+        level: 1,
+        levelName: 'Beginner',
+        role: isOwnerMail ? 'ROLE_OWNER' : 'ROLE_USER',
+        status: 'active',
+        activeTitle: 'Beginner',
+        unlockedTitles: ['Beginner'],
+        unlockedBadges: [],
+        unlockedAchievements: [],
+        currentStreak: 1,
+        maxStreak: 1,
+        lastActiveAt: new Date().toISOString(),
+        bestWpm: 0,
+        avgWpm: 0,
+        bestAccuracy: 0,
+        avgAccuracy: 0,
+        totalTests: 0,
+        totalWords: 0,
+        totalCharacters: 0,
+        totalTypingSeconds: 0
+      };
+
+      await setDoc(doc(db, 'users', user.uid), freshProfile);
+      setProfile(freshProfile);
+      setShowRegForm(false);
+      syncUserCollections(user.uid);
+    } catch (err: any) {
+      handleFirestoreError(err, OperationType.CREATE, 'users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Completing typing test actions
+  const handleTestComplete = async (testData: Omit<TypingTest, 'id' | 'uid' | 'username'>, isCheat: boolean, cheatReport: string) => {
+    if (!profile) return;
+
+    // Check offline bans
+    if (profile.status === 'banned') return;
+
+    try {
+      if (isCheat) {
+        // Log to anti_cheat collection immediately
+        const cheatRef = doc(collection(db, 'anti_cheat_logs'));
+        await setDoc(cheatRef, {
+          id: cheatRef.id,
+          uid: profile.uid,
+          username: profile.username,
+          metric: "Timing pattern anomalies",
+          wpm: testData.wpm,
+          rawWpm: testData.rawWpm,
+          accuracy: testData.accuracy,
+          actionTaken: 'warn',
+          logs: cheatReport,
+          createdAt: new Date().toISOString()
+        });
+
+        // Warn/ban penalty systems depending on records
+        alert("Integrity Flag Triggered: A potential macro typing bot behavior was flagged. This test result was discarded from achievements.");
+        return;
+      }
+
+      // Standard test logging
+      const testDocRef = doc(collection(db, 'tests'));
+      const completeTest: TypingTest = {
+        ...testData,
+        id: testDocRef.id,
+        uid: profile.uid,
+        username: profile.username
+      };
+      await setDoc(testDocRef, completeTest);
+
+      // XP level system, streaks system, metrics update
+      const totalTestsInc = profile.totalTests + 1;
+      const totalWordsInc = profile.totalWords + testData.wordsCount;
+      const totalCharsInc = profile.totalCharacters + testData.characters;
+      const totalSecsInc = profile.totalTypingSeconds + testData.time;
+
+      const newXP = profile.xp + (testData.wpm * 3);
+      const computedLvlNum = Math.floor(newXP / 1000) + 1;
+      const groupIdx = Math.min(LEVEL_GROUPS.length - 1, Math.floor(computedLvlNum / 10));
+      const lvlGroupName = LEVEL_GROUPS[groupIdx];
+
+      const bestWpmCheck = Math.max(profile.bestWpm, testData.wpm);
+      const runningAvgWpm = (profile.avgWpm * profile.totalTests + testData.wpm) / totalTestsInc;
+      const bestAccCheck = Math.max(profile.bestAccuracy, testData.accuracy);
+      const runningAvgAcc = (profile.avgAccuracy * profile.totalTests + testData.accuracy) / totalTestsInc;
+
+      // Streaks checks
+      let streakInc = profile.currentStreak;
+      const lastActiveDate = new Date(profile.lastActiveAt).toDateString();
+      const todayDate = new Date().toDateString();
+
+      if (lastActiveDate !== todayDate) {
+        const msDiff = new Date().getTime() - new Date(profile.lastActiveAt).getTime();
+        const hourDiff = msDiff / (1000 * 3600);
+        if (hourDiff <= 36) {
+          streakInc += 1;
+        } else {
+          streakInc = 1; // broken streak
+        }
+      }
+
+      const activeTitleUnlock: string[] = [...profile.unlockedTitles];
+      if (bestWpmCheck >= 100 && !activeTitleUnlock.includes('Speed Demon')) {
+        activeTitleUnlock.push('Speed Demon');
+      }
+
+      const updatedProfile: UserProfile = {
+        ...profile,
+        totalTests: totalTestsInc,
+        totalWords: totalWordsInc,
+        totalCharacters: totalCharsInc,
+        totalTypingSeconds: totalSecsInc,
+        xp: newXP,
+        level: computedLvlNum,
+        levelName: lvlGroupName,
+        bestWpm: bestWpmCheck,
+        avgWpm: runningAvgWpm,
+        bestAccuracy: bestAccCheck,
+        avgAccuracy: runningAvgAcc,
+        currentStreak: streakInc,
+        maxStreak: Math.max(profile.maxStreak, streakInc),
+        lastActiveAt: new Date().toISOString(),
+        unlockedTitles: activeTitleUnlock
+      };
+
+      // Review achievements unlocks
+      const unlockResult = checkNewAchievementsAndBadges(updatedProfile, completeTest);
+      if (unlockResult.newAchievements.length > 0 || unlockResult.newBadges.length > 0) {
+        unlockResult.newAchievements.forEach((ach) => {
+          updatedProfile.unlockedAchievements = [...(updatedProfile.unlockedAchievements || []), ach.id];
+          // Issue dynamic in-app notification alerts
+          const notif = doc(collection(db, 'notifications'));
+          setDoc(notif, {
+            id: notif.id,
+            uid: profile.uid,
+            type: 'achievement',
+            title: "Trophy unlocked!",
+            message: `Achievement gained: "${ach.title}" - +${ach.xpReward} XP awarded!`,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+        });
+
+        unlockResult.newBadges.forEach((bdg) => {
+          updatedProfile.unlockedBadges = [...(updatedProfile.unlockedBadges || []), bdg.id];
+        });
+      }
+
+      // Write changes back to user document
+      await setDoc(doc(db, 'users', profile.uid), updatedProfile);
+      setProfile(updatedProfile);
+
+    } catch (e: any) {
       handleFirestoreError(e, OperationType.UPDATE, `users/${profile.uid}`);
     }
   };
 
-  // Helper trigger notifications dispatching
-  const handleSendRealtimeNotification = async (notif: Partial<UserNotification>) => {
-    const notificationId = `not_${Date.now()}`;
-    const payload: UserNotification = {
-      notificationId,
-      recipientId: notif.recipientId || '',
-      senderId: notif.senderId || '',
-      senderName: notif.senderName || '',
-      type: notif.type || 'friend_request',
-      relatedId: notif.relatedId || '',
-      status: 'unread',
-      createdAt: new Date().toISOString()
-    };
-
+  // MULTIPLAYER MATCH MAKING EVENTS
+  const handleCreateRoom = async (type: 'public' | 'private') => {
+    if (!profile) return;
     try {
-      await setDoc(doc(db, 'notifications', notificationId), payload);
-    } catch (e) {
-      console.warn("Dispatched notification database write failure", e);
+      const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const roomRef = doc(db, 'rooms', code);
+
+      const defaultProgress: PlayerProgress = {
+        uid: profile.uid,
+        username: profile.username,
+        avatar: profile.avatar,
+        country: profile.country,
+        completedPercent: 0,
+        currentWpm: 0,
+        accuracy: 100,
+        finished: false
+      };
+
+      const battleTextSample = getRandomParagraph().text;
+
+      const newRoom: RoomBattle = {
+        id: code,
+        creatorId: profile.uid,
+        creatorName: profile.username,
+        status: 'waiting',
+        type,
+        textToType: battleTextSample,
+        timeLimit: 120,
+        createdAt: new Date().toISOString(),
+        players: {
+          [profile.uid]: defaultProgress
+        }
+      };
+
+      await setDoc(roomRef, newRoom);
+      setActiveRoom(newRoom);
+    } catch (e: any) {
+      alert(`Fail: ${e.message}`);
     }
   };
 
-  const handleViewProfileFromFeed = (username: string) => {
-    setProfileViewTarget(username);
-    setCurrentTab('profile');
-    window.location.hash = `#/u/${username}`;
+  const handleJoinRoom = async (roomId: string) => {
+    if (!profile) return;
+    const roomRef = doc(db, 'rooms', roomId);
+    const snap = await getDoc(roomRef);
+
+    if (!snap.exists()) {
+      throw new Error(`Room with code "${roomId}" does not exist.`);
+    }
+
+    const roomData = snap.data() as RoomBattle;
+
+    const defaultProgress: PlayerProgress = {
+      uid: profile.uid,
+      username: profile.username,
+      avatar: profile.avatar,
+      country: profile.country,
+      completedPercent: 0,
+      currentWpm: 0,
+      accuracy: 100,
+      finished: false
+    };
+
+    const updatedPlayers = {
+      ...roomData.players,
+      [profile.uid]: defaultProgress
+    };
+
+    await updateDoc(roomRef, { players: updatedPlayers });
+    setActiveRoom({ ...roomData, players: updatedPlayers });
   };
 
-  // Theme layout styling maps helper
-  const getThemeContainerClass = () => {
-    const currentTheme = profile?.theme || Theme.CARBON;
-    if (currentTheme === Theme.CYBERPUNK) return 'bg-[#150d00] text-[#ead123] font-mono selection:bg-[#ead123] selection:text-black';
-    if (currentTheme === Theme.NORD) return 'bg-[#2b303c] text-[#d8dee9] selection:bg-[#434c5e]';
-    if (currentTheme === Theme.SERIKA_DARK) return 'bg-[#242526] text-[#d1d0c5] selection:bg-[#e2b714]/30';
-    if (currentTheme === Theme.MOUSTACHE) return 'bg-[#1f1e1c] text-[#e0cfb1] selection:bg-[#525048]';
-    return 'bg-[#0f0f10] text-[#e4e4e7] selection:bg-emerald-500/20'; // default carbon slate
+  const handleLeaveRoom = async () => {
+    if (!profile || !activeRoom) return;
+    const roomRef = doc(db, 'rooms', activeRoom.id);
+    
+    const docSnap = await getDoc(roomRef);
+    if (docSnap.exists()) {
+      const rData = docSnap.data() as RoomBattle;
+      const remPlayers = { ...rData.players };
+      delete remPlayers[profile.uid];
+
+      if (Object.keys(remPlayers).length === 0) {
+        await deleteDoc(roomRef);
+      } else {
+        await updateDoc(roomRef, { players: remPlayers });
+      }
+    }
+    setActiveRoom(null);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0f0f10] text-[#e4e4e7] flex flex-col items-center justify-center p-4">
-        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <span className="font-mono text-xs text-gray-500">Establishing secure connection...</span>
-      </div>
-    );
-  }
+  const handleStartBattle = async () => {
+    if (!activeRoom) return;
+    const roomRef = doc(db, 'rooms', activeRoom.id);
+    await updateDoc(roomRef, { status: 'starting' });
+    
+    setTimeout(async () => {
+      await updateDoc(roomRef, { status: 'active' });
+    }, 4000);
+  };
 
-  // Visual Banned block screen protection
-  if (profile?.isBanned) {
-    return (
-      <div className="min-h-screen bg-rose-950/20 text-[#e4e4e7] flex flex-col items-center justify-center p-6 text-center">
-        <ShieldAlert className="w-14 h-14 text-rose-500 mb-4 animate-bounce" />
-        <h1 className="text-xl font-extrabold text-rose-200">TYPEVERSE Profile Blocked</h1>
-        <p className="text-xs text-rose-400 mt-2.5 max-w-sm">
-          This account has been flagged and suspended for cheating violations, macros behavior emulators, or harassment logs.
-        </p>
+  const handleUpdateProgress = async (percent: number, currentWpm: number, accuracy: number, finished: boolean) => {
+    if (!profile || !activeRoom) return;
+    const roomRef = doc(db, 'rooms', activeRoom.id);
 
-        <button
-          onClick={handleLogout}
-          className="mt-8 font-semibold bg-rose-900/50 hover:bg-rose-900 text-white text-xs px-5 py-2.5 rounded-xl transition"
-        >
-          Sign Out of Account
-        </button>
-      </div>
-    );
-  }
+    const plProg: PlayerProgress = {
+      uid: profile.uid,
+      username: profile.username,
+      avatar: profile.avatar,
+      country: profile.country,
+      completedPercent: percent,
+      currentWpm,
+      accuracy,
+      finished,
+      finishedTime: finished ? performance.now() : undefined
+    };
 
-  // Landing Unauthenticated screen
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-[#0d0d0e] text-[#e4e4e7] flex flex-col items-center justify-center p-6 text-center select-none">
-        <div className="max-w-md w-full space-y-8 bg-black/40 border border-neutral-900 rounded-2xl p-8 md:p-10 shadow-2xl">
-          <div className="space-y-3">
-            <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/35 rounded-2xl flex items-center justify-center text-emerald-400 mx-auto">
-              <Keyboard className="w-7 h-7" />
-            </div>
-            <h1 className="text-3xl font-black font-display text-neutral-100 tracking-tight">TYPEVERSE</h1>
-            <p className="text-xs text-gray-500 max-w-xs mx-auto">
-              A supreme durational keyboard writing arena with real-time multiplayer duels and active anti-cheat metrics.
-            </p>
-          </div>
+    await updateDoc(roomRef, {
+      [`players.${profile.uid}`]: plProg
+    });
+  };
 
-          <button
-            id="google-signin-btn"
-            onClick={handleLogin}
-            className="w-full bg-[#e4e4e7] hover:bg-white text-black font-black text-xs py-3.5 px-4 rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 fill-emerald-500 text-emerald-500" />
-            <span>CONNECT WITH GOOGLE</span>
-          </button>
+  // FRIENDS OPERATIONS LIST
+  const handleSendFriendRequest = async (targetUsername: string) => {
+    if (!profile) return;
+    // Query target node
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('username', '==', targetUsername.toLowerCase().trim()));
+    const snap = await getDocs(q);
 
-          <p className="text-[10px] text-gray-600">
-            Secure enterprise databases. Direct identity synchronization.
-          </p>
+    if (snap.empty) {
+      throw new Error(`User @${targetUsername} does not exist.`);
+    }
+
+    const tUser = snap.docs[0].data() as UserProfile;
+    const rId = `${profile.uid}_${tUser.uid}`;
+
+    await setDoc(doc(db, 'friend_requests', rId), {
+      id: rId,
+      senderId: profile.uid,
+      senderUsername: profile.username,
+      senderAvatar: profile.avatar,
+      receiverId: tUser.uid,
+      receiverUsername: tUser.username,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    });
+  };
+
+  const handleAcceptRequest = async (reqId: string) => {
+    const reqRef = doc(db, 'friend_requests', reqId);
+    const snap = await getDoc(reqRef);
+
+    if (snap.exists()) {
+      const data = snap.data() as FriendRequest;
+      await updateDoc(reqRef, { status: 'accepted' });
+
+      // Build real reciprocal friendship nodes
+      const fDoc1 = doc(collection(db, 'friends'));
+      await setDoc(fDoc1, {
+        id: fDoc1.id,
+        userId: data.senderId,
+        friendId: data.receiverId,
+        friendUsername: data.receiverUsername,
+        friendCountry: 'Uzbekistan',
+        createdAt: new Date().toISOString()
+      });
+
+      const fDoc2 = doc(collection(db, 'friends'));
+      await setDoc(fDoc2, {
+        id: fDoc2.id,
+        userId: data.receiverId,
+        friendId: data.senderId,
+        friendUsername: data.senderUsername,
+        friendCountry: 'Uzbekistan',
+        createdAt: new Date().toISOString()
+      });
+    }
+  };
+
+  const handleRejectRequest = async (reqId: string) => {
+    await updateDoc(doc(db, 'friend_requests', reqId), { status: 'rejected' });
+  };
+
+  const handleRemoveFriend = async (friendId: string) => {
+    if (!profile) return;
+    // Query relationships to wipe clean bilateral tracks
+    const q1 = query(collection(db, 'friends'), where('userId', '==', profile.uid), where('friendId', '==', friendId));
+    const snap1 = await getDocs(q1);
+    snap1.forEach(async (d) => await deleteDoc(doc(db, 'friends', d.id)));
+
+    const q2 = query(collection(db, 'friends'), where('userId', '==', friendId), where('friendId', '==', profile.uid));
+    const snap2 = await getDocs(q2);
+    snap2.forEach(async (d) => await deleteDoc(doc(db, 'friends', d.id)));
+  };
+
+  // PROFILE COSMETICS
+  const handleEquipTitle = async (title: string) => {
+    if (!profile) return;
+    await updateDoc(doc(db, 'users', profile.uid), { activeTitle: title });
+    setProfile({ ...profile, activeTitle: title });
+  };
+
+  const handleUpdateBanner = async (banner: string) => {
+    if (!profile) return;
+    await updateDoc(doc(db, 'users', profile.uid), { banner });
+    setProfile({ ...profile, banner });
+  };
+
+  // ADM CONTROL BOARD TRG
+  const handleToggleMaintenanceMode = async () => {
+    const act = !maintenanceMode;
+    await setDoc(doc(db, 'settings', 'maintenance'), { active: act });
+    setMaintenanceMode(act);
+  };
+
+  const handleWarnUser = async (uid: string, reason: string) => {
+    const wRef = doc(collection(db, 'warnings'));
+    await setDoc(wRef, {
+      id: wRef.id,
+      uid,
+      reason,
+      issuedBy: 'Owner / Board',
+      createdAt: new Date().toISOString()
+    });
+
+    await updateDoc(doc(db, 'users', uid), { status: 'warned' });
+  };
+
+  const handleBanUser = async (uid: string, reason: string, durationDays: number) => {
+    const bRef = doc(collection(db, 'bans'));
+    await setDoc(bRef, {
+      id: bRef.id,
+      uid,
+      reason,
+      issuedBy: 'Owner / Board',
+      expiresAt: new Date(Date.now() + durationDays * 24 * 3600000).toISOString(),
+      createdAt: new Date().toISOString()
+    });
+
+    await updateDoc(doc(db, 'users', uid), { status: 'banned' });
+  };
+
+  const handleUnbanUser = async (uid: string) => {
+    await updateDoc(doc(db, 'users', uid), { status: 'active' });
+  };
+
+  const handleResolveReport = async (reportId: string) => {
+    await deleteDoc(doc(db, 'reports', reportId));
+  };
+
+  const handleCreateTournament = async (title: string, type: 'daily' | 'weekly' | 'monthly', textToType: string) => {
+    const tRef = doc(collection(db, 'tournaments'));
+    await setDoc(tRef, {
+      id: tRef.id,
+      title,
+      type,
+      status: 'active',
+      textToType,
+      startTime: new Date().toISOString(),
+      endTime: new Date(Date.now() + 7 * 24 * 360000).toISOString(),
+      leaderboard: [],
+      createdAt: new Date().toISOString()
+    });
+  };
+
+  // Standard Theme pairing mapper
+  const currentThemePreset = THEME_PRESETS.find(t => t.id === settings.theme) || THEME_PRESETS[0];
+
+  return (
+    <div className={`${currentThemePreset.bg} ${currentThemePreset.text} min-h-screen transition-colors duration-300 font-sans p-0 m-0 relative`}>
+      {/* Absolute Overlord Screen blocker matching Security Specs on banned nodes */}
+      {profile && profile.status === 'banned' && (
+        <div className="fixed inset-0 bg-black backdrop-blur-md z-[100] flex flex-col items-center justify-center space-y-4 p-6">
+          <AlertTriangle className="w-16 h-16 text-rose-500 animate-bounce" />
+          <h1 className="text-3xl font-extrabold text-white">ACCESS BLOCKED</h1>
+          <p className="text-sm text-slate-400 max-w-sm text-center leading-relaxed">Your TYPEVERSE account status has been marked as banned due to macro telemetry signature triggers.</p>
+          <button onClick={handleLogout} className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-6 py-2 rounded-xl transition">LOG OUT OF SYSTEM</button>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  // Registration profile details complete modal screen
-  if (needsReg) {
-    return (
-      <div className="min-h-screen bg-[#0d0d0e] text-[#e4e4e7] flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-black/40 border border-neutral-900 rounded-2xl p-8 shadow-2xl space-y-6">
-          <div className="text-left space-y-1">
-            <h2 className="text-xl font-bold text-neutral-200">Register Typist Profile</h2>
-            <p className="text-xs text-gray-500">Pick a unique identifier to claim global high score ranks.</p>
-          </div>
+      {/* Global Realtime System Maintenance Screen */}
+      {maintenanceMode && profile?.role !== 'ROLE_OWNER' && (
+        <div className="fixed inset-0 bg-slate-950/98 backdrop-blur z-[99] flex flex-col items-center justify-center space-y-3 p-6">
+          <GearIcon className="w-14 h-14 text-indigo-400 animate-spin" />
+          <h1 className="text-2xl font-bold text-white">Scheduled Maintenance Active</h1>
+          <p className="text-sm text-slate-400 max-w-sm text-center">TYPEVERSE is currently upgrading security engines. We'll be typing shortly! Thank you for your patience.</p>
+        </div>
+      )}
 
-          {regError && (
-            <div className="bg-rose-955/20 border border-rose-900/30 text-rose-400 text-xs px-3.5 py-2 rounded-lg text-left">
-              ⚠️ {regError}
-            </div>
-          )}
+      {/* First-login Google account selector popup overlay */}
+      {showRegForm && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-45 flex items-center justify-center p-4">
+          <form onSubmit={handleRegisterSubmit} className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-5 text-left shadow-2xl">
+            <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-indigo-400" />
+              Complete Typeverse Registration
+            </h2>
 
-          <form onSubmit={handleRegisterProfile} className="space-y-4 text-left">
-            <div>
-              <label className="text-xs text-neutral-400 block mb-1">Username Handle</label>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-400">Choose Username</label>
               <input
-                id="reg-username-input"
                 type="text"
+                required
                 value={regUsername}
                 onChange={(e) => setRegUsername(e.target.value)}
-                placeholder="e.g. sherzod_type, elbek_coder"
-                className="w-full bg-neutral-900 border border-neutral-800 focus:border-emerald-500 text-neutral-100 rounded-xl p-3 outline-none transition text-xs font-semibold"
-                required
+                placeholder="Unique moniker e.g., speedracer"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-slate-200 text-xs font-mono"
               />
             </div>
 
-            <div>
-              <label className="text-xs text-neutral-400 block mb-1">Geopolitical Region</label>
-              <select
-                id="reg-country-select"
-                value={regCountry}
-                onChange={(e: any) => setRegCountry(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 text-neutral-100 rounded-xl p-3 outline-none text-xs font-semibold"
+            {/* Avatar Selector list */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-400">Select Character Avatar (Optional)</label>
+              <div className="grid grid-cols-4 gap-2">
+                {BUILT_IN_AVATARS.map((av) => (
+                  <button
+                    type="button"
+                    key={av}
+                    onClick={() => setRegAvatar(av)}
+                    className={`py-2 text-2xl rounded-xl border transition ${
+                      regAvatar === av ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-800 bg-slate-950 hover:bg-slate-900'
+                    }`}
+                  >
+                    {av}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegAvatar('skip')}
+                className={`w-full py-2 text-xs font-bold rounded-xl border ${
+                  regAvatar === 'skip' ? 'border-indigo-550' : 'border-slate-800 text-slate-400'
+                }`}
               >
-                <option value="Uzbekistan">Uzbekistan</option>
-                <option value="Kazakhstan">Kazakhstan</option>
-                <option value="Turkey">Turkey</option>
-                <option value="Russia">Russia</option>
-                <option value="Global">Global Region</option>
+                Use Google Profile Photo
+              </button>
+              <span className="text-[10px] text-slate-500 block">Adding a profile picture is optional.</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-400">Your Country</label>
+              <select
+                value={regCountry}
+                onChange={(e) => setRegCountry(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300"
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
             </div>
 
+            {regError && <div className="text-red-400 text-xs font-semibold font-mono bg-red-950/20 p-2 rounded-xl">{regError}</div>}
+
             <button
-              id="reg-complete-btn"
               type="submit"
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-4 rounded-xl transition text-xs shadow-md cursor-pointer"
+              className="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold py-2.5 rounded-xl text-xs transition"
             >
-              Initialize Profile Record
+              FINALIZE REGISTRATION
             </button>
           </form>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  // Dashboard admin state verification helper
-  const isAdminSession = profile?.email === 'yuldashivagavharoy@gmail.com' || user?.email === 'yuldashivagavharoy@gmail.com';
-
-  return (
-    <div className={`min-h-screen ${getThemeContainerClass()} flex flex-col transition-colors duration-300 font-sans`}>
-      {/* Top Application Header bar */}
-      <header className="border-b border-neutral-900/80 bg-black/20 backdrop-blur sticky top-0 z-40 px-4 md:px-8 py-3.5 flex justify-between items-center gap-6">
-        <div className="flex items-center gap-8">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentTab('typing')}>
-            <div className="w-8 h-8 bg-emerald-500/10 border border-emerald-500/40 rounded-lg flex items-center justify-center text-emerald-400 font-bold">
-              <Keyboard className="w-4.5 h-4.5" />
+      {/* Main Container Wrapper Layout */}
+      <div className="max-w-6xl mx-auto px-4 py-6 space-y-8 flex flex-col justify-between min-h-screen">
+        {/* Navigation block */}
+        <header className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-white text-xl shadow shadow-indigo-600/30">
+              TV
+            </span>
+            <div className="text-left">
+              <h1 className="text-xl font-extrabold tracking-tight text-white leading-none">TYPEVERSE</h1>
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#00ff41] leading-none block mt-1">Uzb Speed Arena</span>
             </div>
-            <span className="font-bold text-neutral-100 font-display tracking-tight text-sm">TYPEVERSE</span>
           </div>
 
-          {/* Menus Nav navigation tabs */}
-          <nav className="hidden md:flex items-center gap-1.5 text-xs">
+          <nav id="header-nav" className="flex flex-wrap gap-1 items-center">
             {[
-              { id: 'typing', label: 'Typing Test', icon: Keyboard },
-              { id: 'battle', label: 'Duel Arena', icon: Users },
-              { id: 'leaderboards', label: 'Championships', icon: Trophy },
-              { id: 'records', label: 'High Scores', icon: Award },
-              { id: 'settings', label: 'Customize', icon: Sliders }
+              { id: 'home', label: 'Home', icon: Sparkles },
+              { id: 'battles', label: 'Battles', icon: Swords },
+              { id: 'leaderboards', label: 'Leaderboard', icon: Trophy },
+              { id: 'friends', label: 'Friends', icon: Users },
+              { id: 'profile', label: 'Profile', icon: User },
+              { id: 'settings', label: 'Settings', icon: GearIcon }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
                 <button
-                  id={`nav-tab-${tab.id}`}
                   key={tab.id}
+                  id={`nav-tab-${tab.id}`}
                   onClick={() => {
-                    setCurrentTab(tab.id as any);
-                    if (tab.id === 'profile') setProfileViewTarget('');
+                    setSelectedProfileUser(null);
+                    setActiveTab(tab.id as any);
                   }}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition cursor-pointer ${
-                    currentTab === tab.id
-                      ? 'bg-neutral-900 text-white border border-neutral-800'
-                      : 'text-gray-500 hover:text-neutral-200'
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold tracking-wide transition-all ${
+                    activeTab === tab.id
+                      ? 'bg-indigo-600/10 text-indigo-300 border border-indigo-500/15'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline-block">{tab.label}</span>
                 </button>
               );
             })}
 
-            {/* Admin trigger panel */}
-            {isAdminSession && (
+            {profile?.role === 'ROLE_OWNER' && (
               <button
-                id="nav-tab-owner"
-                onClick={() => setCurrentTab('owner')}
-                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-rose-400 transition cursor-pointer ${
-                  currentTab === 'owner' ? 'bg-neutral-900 text-rose-300 border border-neutral-800/80' : 'hover:text-rose-300'
+                onClick={() => setActiveTab('owner')}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                  activeTab === 'owner'
+                    ? 'bg-red-950/20 border-red-500/20 text-red-400'
+                    : 'border-slate-800 text-slate-500 hover:text-slate-300'
                 }`}
               >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Executive Panel</span>
+                <Shield className="w-4 h-4 text-red-500" />
+                <span>Admin</span>
               </button>
             )}
           </nav>
-        </div>
 
-        {/* Right side connection alert badges, profiles widgets, and alerts */}
-        {profile && (
-          <div className="flex items-center gap-4">
-            {/* Realtime Action alerts bell */}
-            <NotificationsHub currentUser={profile} onViewProfile={handleViewProfileFromFeed} />
-
-            {/* Profile trigger widget wrapper */}
-            <div
-              className={`flex items-center gap-2.5 p-1 px-2.5 rounded-xl border border-neutral-850 bg-black/20 cursor-pointer hover:border-neutral-700 transition ${
-                currentTab === 'profile' && !profileViewTarget ? 'border-neutral-450' : ''
-              }`}
-              onClick={() => {
-                setProfileViewTarget('');
-                setCurrentTab('profile');
-              }}
-            >
-              <div className="w-6.5 h-6.5 rounded-full bg-emerald-950/40 flex items-center justify-center text-emerald-400 text-xs font-bold border border-emerald-900/50">
-                Lvl {profile.level}
+          {/* User profile capsule info */}
+          <div className="flex items-center gap-3 shrink-0">
+            {profile ? (
+              <div className="flex items-center gap-2.5">
+                <div className="text-right hidden sm:block">
+                  <span className="text-xs font-bold text-slate-205 block">{profile.username}</span>
+                  <span className="text-[10px] text-slate-550 block font-mono">Lvl {profile.level} • {profile.xp} XP</span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="p-2 rounded-xl bg-slate-900 border border-slate-850 text-slate-400 hover:text-rose-400 transition"
+                  title="Logout Session"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
               </div>
-              <div className="text-left hidden sm:block">
-                <span className="text-xs font-bold block text-neutral-150 leading-none">{profile.username}</span>
-                <span className="text-[9px] text-emerald-500 font-mono mt-0.5 block">{profile.xp} XP</span>
-              </div>
-            </div>
-
-            {/* Log out trigger link */}
-            <button
-              onClick={handleLogout}
-              className="p-2 ml-1 cursor-pointer text-gray-500 hover:text-white hover:bg-neutral-900 rounded-xl transition"
-              title="Disengage Connection"
-            >
-              <LogOut className="w-4.5 h-4.5" />
-            </button>
+            ) : (
+              <button
+                onClick={handleLogin}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs transition shadow-lg shadow-indigo-600/20"
+              >
+                Google Log In
+              </button>
+            )}
           </div>
-        )}
-      </header>
+        </header>
 
-      {/* Main viewport canvas layout scroll container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 animate-fadeIn">
-        {currentTab === 'typing' && profile && (
-          <div className="space-y-8">
-            <TypingArea
-              theme={profile.theme || Theme.CARBON}
-              caretStyle={profile.caretStyle || CaretStyle.LINE}
-              fontSize={profile.fontSize || 'md'}
-              soundEnabled={profile.soundEnabled ?? true}
-              language={profile.language || Language.ENGLISH}
-              onFinish={handleFinishTypingTest}
-            />
-
-            {/* High scoring records hub quick reference link widgets */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div
-                onClick={() => setCurrentTab('leaderboards')}
-                className="bg-black/30 border border-neutral-850 hover:border-neutral-700 p-5 rounded-xl transition cursor-pointer flex justify-between items-center group"
-              >
+        {/* Unified App notification boards system */}
+        {profile && notifications.filter(n => !n.read).length > 0 && (
+          <div className="space-y-2">
+            {notifications.filter(n => !n.read).map((notif) => (
+              <div key={notif.id} className="bg-indigo-950/20 border border-indigo-500/20 px-4 py-3 rounded-2xl flex justify-between items-center text-xs text-indigo-300 shadow text-left">
                 <div>
-                  <h4 className="font-bold text-neutral-200 text-sm">Championship Ranks</h4>
-                  <p className="text-[11px] text-gray-500 mt-1">Select from Uzbekistan, Turkey, Kazakhstan spatial filters.</p>
+                  <h4 className="font-bold flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    {notif.title}
+                  </h4>
+                  <p className="text-[11px] text-indigo-350">{notif.message}</p>
                 </div>
-                <Trophy className="w-6 h-6 text-amber-500 transition group-hover:scale-110" />
+                <button
+                  onClick={async () => await updateDoc(doc(db, 'notifications', notif.id), { read: true })}
+                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] rounded-lg transition"
+                >
+                  ACKNOWLEDGE
+                </button>
               </div>
-
-              <div
-                onClick={() => {
-                  setProfileViewTarget('');
-                  setCurrentTab('profile');
-                }}
-                className="bg-black/30 border border-neutral-850 hover:border-neutral-700 p-5 rounded-xl transition cursor-pointer flex justify-between items-center group"
-              >
-                <div>
-                  <h4 className="font-bold text-neutral-200 text-sm">Personal Tactile Metrics</h4>
-                  <p className="text-[11px] text-gray-500 mt-1">Examine keyboard mistypes arrays and activity streak layouts.</p>
-                </div>
-                <UserIcon className="w-6 h-6 text-emerald-500 transition group-hover:scale-110" />
-              </div>
-            </div>
+            ))}
           </div>
         )}
 
-        {currentTab === 'battle' && profile && (
-          <BattleArea currentUser={profile} onFinishBattle={handleFinishTypingTest} />
-        )}
+        {/* Global Routing screens structure view matching tabs */}
+        <main className="flex-1 py-4">
+          {!profile && activeTab === 'home' ? (
+            <div className="py-24 text-center space-y-6 max-w-xl mx-auto rounded-3xl border border-slate-850 p-8 bg-slate-950/20 shadow">
+              <div className="w-14 h-14 bg-indigo-600/10 border border-indigo-500/30 rounded-2xl flex items-center justify-center mx-auto text-3xl">
+                ⌨️
+              </div>
+              <h2 className="text-2xl font-black text-white">Unlock the Ultimate typing platform</h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Log in securely using Google to unlock active leagues, challenge peers, claim rare visual credentials, track goals, and submit verified competitive scores.
+              </p>
+              <button
+                onClick={handleLogin}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-8 py-3 rounded-xl transition shadow shadow-indigo-500/30"
+              >
+                Sign In With Google
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* HOME SCREEN */}
+              {activeTab === 'home' && profile && (
+                <div id="tab-home" className="space-y-8">
+                  {/* Mode picking control console */}
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-slate-900/40 rounded-2xl border border-slate-805 shadow">
+                    <div className="flex gap-2.5">
+                      <button
+                        onClick={() => { setTypingMode('time'); setTypingValue('30'); }}
+                        className={`px-4.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                          typingMode === 'time'
+                            ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
+                            : 'bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        ⏱️ TIME SECTIONS
+                      </button>
+                      <button
+                        onClick={() => { setTypingMode('words'); setTypingValue('25'); }}
+                        className={`px-4.5 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                          typingMode === 'words'
+                            ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
+                            : 'bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        🔤 WORD LIMITS
+                      </button>
+                    </div>
 
-        {currentTab === 'leaderboards' && (
-          <Leaderboards />
-        )}
+                    <div className="flex gap-1.5">
+                      {typingMode === 'time' ? (
+                        ['15', '30', '60', '120'].map((val) => (
+                          <button
+                            key={val}
+                            onClick={() => setTypingValue(val)}
+                            className={`px-3 py-1 rounded text-xs font-mono font-bold ${
+                              typingValue === val ? 'bg-indigo-600 text-white shadow' : 'text-slate-500 hover:text-slate-350'
+                            }`}
+                          >
+                            {val}s
+                          </button>
+                        ))
+                      ) : (
+                        ['10', '25', '50', '100'].map((val) => (
+                          <button
+                            key={val}
+                            onClick={() => setTypingValue(val)}
+                            className={`px-3 py-1 rounded text-xs font-mono font-bold ${
+                              typingValue === val ? 'bg-indigo-600 text-white shadow' : 'text-slate-500 hover:text-slate-350'
+                            }`}
+                          >
+                            {val}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
 
-        {currentTab === 'records' && (
-          <RecordsHub />
-        )}
+                  {/* Engine box */}
+                  <TypingArea
+                    settings={settings}
+                    activeMode={typingMode}
+                    activeValue={typingValue}
+                    onTestComplete={handleTestComplete}
+                  />
 
-        {currentTab === 'profile' && profile && (
-          <Profile
-            currentUser={profile}
-            targetUsername={profileViewTarget || undefined}
-            onNavigateHome={() => setCurrentTab('typing')}
-            onSendNotification={handleSendRealtimeNotification}
-          />
-        )}
+                  {/* Goals checklist wrapper */}
+                  <div className="bg-slate-900/30 border border-slate-850/80 p-5 rounded-2xl text-left space-y-4 shadow">
+                    <h3 className="text-sm font-bold text-slate-200 flex items-center gap-1.5">
+                      <Zap className="w-4.5 h-4.5 text-indigo-400" />
+                      Active Typist Objectives
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono">
+                      <div className="p-3 bg-slate-950/40 border border-slate-850 rounded-xl space-y-2">
+                        <span className="text-[10px] text-slate-550 block">SPEED OBJECTIVE</span>
+                        <span className="text-sm font-bold block text-slate-300">Crack 100 WPM score</span>
+                        <div className="w-full bg-slate-900 h-2 rounded p-0.5">
+                          <div className="bg-emerald-500 h-1 rounded" style={{ width: `${Math.min(100, (profile.bestWpm / 100) * 100)}%` }}></div>
+                        </div>
+                      </div>
+                      <div className="p-3 bg-slate-950/40 border border-slate-850 rounded-xl space-y-2">
+                        <span className="text-[10px] text-slate-550 block">MARATHON TRIAL</span>
+                        <span className="text-sm font-bold block text-slate-300">Reach 50 Speed Tests ({profile.totalTests}/50)</span>
+                        <div className="w-full bg-slate-900 h-2 rounded p-0.5">
+                          <div className="bg-indigo-500 h-1 rounded" style={{ width: `${Math.min(100, (profile.totalTests / 50) * 100)}%` }}></div>
+                        </div>
+                      </div>
+                      <div className="p-3 bg-slate-950/40 border border-slate-850 rounded-xl space-y-2">
+                        <span className="text-[10px] text-slate-550 block">PRECISION MATRIX</span>
+                        <span className="text-sm font-bold block text-slate-300">Crack 99% accuracy bar</span>
+                        <div className="w-full bg-slate-900 h-2 rounded p-0.5">
+                          <div className="bg-cyan-500 h-1 rounded" style={{ width: `${Math.min(100, (profile.bestAccuracy / 99) * 100)}%` }}></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-        {currentTab === 'settings' && profile && (
-          <SettingsPage currentUser={profile} onUpdateSettings={handleUpdateSettings} />
-        )}
+              {/* BATTLES LOBBIES STRUCTURE */}
+              {activeTab === 'battles' && profile && (
+                <RoomBattleView
+                  rooms={battles}
+                  activeRoom={activeRoom}
+                  onCreateRoom={handleCreateRoom}
+                  onJoinRoom={handleJoinRoom}
+                  onLeaveRoom={handleLeaveRoom}
+                  onStartBattle={handleStartBattle}
+                  onUpdateProgress={handleUpdateProgress}
+                  onSubmitRoomInvite={async (friendId) => {
+                    // Send Invitation notifications to users
+                    const invitedNotif = doc(collection(db, 'notifications'));
+                    await setDoc(invitedNotif, {
+                      id: invitedNotif.id,
+                      uid: friendId,
+                      type: 'battle_invite',
+                      title: "Challenger Alert!",
+                      message: `@${profile.username} is inviting you to join real-time room "${activeRoom?.id}"`,
+                      read: false,
+                      createdAt: new Date().toISOString()
+                    });
+                  }}
+                  currentUser={profile}
+                  friendsList={friends}
+                />
+              )}
 
-        {currentTab === 'owner' && isAdminSession && (
-          <OwnerDashboard />
-        )}
-      </main>
+              {/* LEADERBOARDS REGISTRY */}
+              {activeTab === 'leaderboards' && profile && (
+                <LeaderboardArea
+                  users={allUsers}
+                  onSelectUser={(clickedProfile) => {
+                    setSelectedProfileUser(clickedProfile);
+                    setActiveTab('profile');
+                  }}
+                />
+              )}
 
-      {/* Humble Footer info credit lines */}
-      <footer className="border-t border-neutral-900/60 py-5 text-center text-[11px] text-gray-550 select-none bg-black/10 mt-auto">
-        <p className="font-sans">Developed in Google AI Studio Workspace • elbekcode © 2026</p>
-      </footer>
+              {/* FRIENDS MANAGEMENT MODULES */}
+              {activeTab === 'friends' && profile && (
+                <FriendSystem
+                  friends={friends}
+                  pendingRequests={pendingRequests}
+                  onSendRequest={handleSendFriendRequest}
+                  onAcceptRequest={handleAcceptRequest}
+                  onRejectRequest={handleRejectRequest}
+                  onRemoveFriend={handleRemoveFriend}
+                  currentUser={profile}
+                />
+              )}
+
+              {/* USER PROFILE GALLERY */}
+              {activeTab === 'profile' && profile && (
+                <UserProfileView
+                  profile={selectedProfileUser || profile}
+                  tests={tests}
+                  isOwnProfile={selectedProfileUser === null || selectedProfileUser.uid === profile.uid}
+                  onEquipTitle={handleEquipTitle}
+                  onUpdateBanner={handleUpdateBanner}
+                />
+              )}
+
+              {/* SETTINGS PANEL CONFIGURATION */}
+              {activeTab === 'settings' && profile && (
+                <SettingsArea
+                  settings={settings}
+                  onUpdateSettings={(newSettings) => setSettings(newSettings)}
+                />
+              )}
+
+              {/* OWNER PORTAL (VERIFIED EXCLUSIVELY FOR EMAIL OWNER MATCH) */}
+              {activeTab === 'owner' && profile?.role === 'ROLE_OWNER' && (
+                <OwnerPanel
+                  users={allUsers}
+                  reports={reports}
+                  cheatLogs={cheatLogs}
+                  warnings={warnings}
+                  bans={bans}
+                  tournaments={tournaments}
+                  maintenanceMode={maintenanceMode}
+                  onToggleMaintenance={handleToggleMaintenanceMode}
+                  onWarnUser={handleWarnUser}
+                  onBanUser={handleBanUser}
+                  onUnbanUser={handleUnbanUser}
+                  onResolveReport={handleResolveReport}
+                  onCreateTournament={handleCreateTournament}
+                  onSendAnnouncement={async (msg) => {
+                    // Broadcast notification across all platform users
+                    for (const u of allUsers) {
+                      const broadcastNode = doc(collection(db, 'notifications'));
+                      await setDoc(broadcastNode, {
+                        id: broadcastNode.id,
+                        uid: u.uid,
+                        type: 'tournament',
+                        title: "System Broadcast Alert",
+                        message: msg,
+                        read: false,
+                        createdAt: new Date().toISOString()
+                      });
+                    }
+                  }}
+                />
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Global Footer credits matching Humility guidelines */}
+        <footer className="pt-8 border-t border-slate-900 text-center space-y-1.5 text-xs text-slate-550 block font-mono clear-both">
+          <p>© {new Date().getFullYear()} TYPEVERSE Systems • Created in Uzbekistan with professional standard designs.</p>
+          <span className="text-[10px] text-indigo-400 block tracking-wide">Enterprise Relational DB Sync Active</span>
+        </footer>
+      </div>
     </div>
   );
 }

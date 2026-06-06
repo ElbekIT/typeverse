@@ -1,10 +1,10 @@
 {
-  "projectId": "typinguz",
-  "appId": "1:210384684816:web:c837c0a6b8c925c96a0795",
-  "apiKey": "AIzaSyCis6vr2cx59x6lBy_KYfB5VLtOmyF-hds",
-  "authDomain": "typinguz.firebaseapp.com",
-  "storageBucket": "typinguz.firebasestorage.app",
-  "messagingSenderId": "210384684816",
-  "measurementId": "G-NVSXD320C7",
-  "databaseURL": "https://typinguz-default-rtdb.firebaseio.com"
+  "projectId": "elbekcode",
+  "appId": "1:905715352119:web:a954e19297108d0a93f5b2",
+  "apiKey": "AIzaSyDBExRs4gHLzTgHHmEA9qNLBDZkgTJI14Q",
+  "authDomain": "elbekcode.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-c1d40fce-d95b-4d07-ad50-b855f2a82831",
+  "storageBucket": "elbekcode.firebasestorage.app",
+  "messagingSenderId": "905715352119",
+  "measurementId": ""
 }

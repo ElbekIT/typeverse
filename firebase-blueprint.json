@@ -1,141 +1,237 @@
 {
   "entities": {
     "User": {
-      "title": "User Profile",
-      "description": "User account schema including statistics, dynamic typing stats, and active stats.",
+      "title": "User",
+      "description": "User profile and statistics",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "username": { "type": "string" },
-        "email": { "type": "string" },
-        "country": { "type": "string" },
-        "level": { "type": "integer" },
-        "xp": { "type": "integer" },
-        "streak": { "type": "integer" },
-        "lastActive": { "type": "string", "format": "date-time" },
-        "gamesPlayed": { "type": "integer" },
-        "avgWpm": { "type": "number" },
-        "bestWpm": { "type": "number" },
-        "mostUsedKeys": { "type": "object" },
-        "mostMistypedKeys": { "type": "object" },
-        "activityLog": { "type": "object" },
-        "isBanned": { "type": "boolean" },
-        "warningHistory": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "uid": { "type": "string", "description": "Firebase UID of user" },
+        "username": { "type": "string", "description": "Unique username" },
+        "email": { "type": "string", "description": "User email" },
+        "avatar": { "type": "string", "description": "Avatar preset or URL" },
+        "banner": { "type": "string", "description": "Profile background custom banner color or URL" },
+        "country": { "type": "string", "description": "User country" },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Registration date" },
+        "xp": { "type": "integer", "description": "Current Experience Points" },
+        "level": { "type": "integer", "description": "User Level" },
+        "levelName": { "type": "string", "description": "User Level Group Name" },
+        "role": { "type": "string", "description": "User Role (e.g. ROLE_USER, ROLE_OWNER)" },
+        "status": { "type": "string", "description": "User status (active, warned, banned)" },
+        "activeTitle": { "type": "string", "description": "Equipped Title" },
+        "unlockedTitles": { "type": "array", "description": "List of unlocked titles" },
+        "unlockedBadges": { "type": "array", "description": "List of unlocked badge IDs" },
+        "unlockedAchievements": { "type": "array", "description": "List of unlocked achievement IDs" },
+        "currentStreak": { "type": "integer", "description": "Current consec days streak" },
+        "maxStreak": { "type": "integer", "description": "All time maximum streak" },
+        "lastActiveAt": { "type": "string", "format": "date-time", "description": "Last typing date for streaks" },
+        "bestWpm": { "type": "number", "description": "Highest verified WPM" },
+        "avgWpm": { "type": "number", "description": "Running average WPM" },
+        "bestAccuracy": { "type": "number", "description": "Highest accuracy check" },
+        "avgAccuracy": { "type": "number", "description": "Running average accuracy" },
+        "totalTests": { "type": "integer", "description": "Total typing tests completed" },
+        "totalWords": { "type": "integer", "description": "Total words typed" },
+        "totalCharacters": { "type": "integer", "description": "Total characters typed" },
+        "totalTypingSeconds": { "type": "integer", "description": "Accumulated typing time in seconds" }
       },
-      "required": ["uid", "username", "email", "country", "level", "xp", "streak"]
+      "required": ["uid", "username", "email", "avatar", "country"]
+    },
+    "Test": {
+      "title": "Test",
+      "description": "Typing test session and metrics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique test ID" },
+        "uid": { "type": "string", "description": "User UID" },
+        "username": { "type": "string", "description": "User's username at test completion" },
+        "wpm": { "type": "number", "description": "Words per Minute" },
+        "rawWpm": { "type": "number", "description": "Raw typing speed" },
+        "accuracy": { "type": "number", "description": "Accuracy percentage" },
+        "mistakes": { "type": "integer", "description": "Total incorrect keystrokes" },
+        "characters": { "type": "integer", "description": "Total characters typed" },
+        "wordsCount": { "type": "integer", "description": "Words typed" },
+        "time": { "type": "integer", "description": "Time duration in seconds" },
+        "mode": { "type": "string", "description": "Mode type (time / words)" },
+        "modeValue": { "type": "string", "description": "Mode setting (15, 30, 10, 25, etc.)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Completion timestamp" },
+        "replay": { "type": "array", "description": "Key event timestamp logs for full playback replay" },
+        "isGhost": { "type": "boolean", "description": "Is saved as a ghost run" }
+      },
+      "required": ["id", "uid", "wpm", "accuracy", "createdAt"]
     },
     "Friend": {
-      "title": "Friend Connection",
-      "description": "Entity representing a friendship status or follow link between two users.",
+      "title": "Friend",
+      "description": "Friend contact correlation",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "friendId": { "type": "string" },
-        "friendUsername": { "type": "string" },
-        "friendCountry": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending_sent", "pending_received", "friends", "following"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["userId", "friendId", "status"]
+        "id": { "type": "string", "description": "friendId_userId" },
+        "userId": { "type": "string", "description": "User 1 UID" },
+        "friendId": { "type": "string", "description": "User 2 UID" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
     },
-    "Battle": {
-      "title": "Multiplayer Battle",
-      "description": "A realtime typing match between two typists.",
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending requests to connect",
       "type": "object",
       "properties": {
-        "battleId": { "type": "string" },
-        "hostId": { "type": "string" },
-        "hostUsername": { "type": "string" },
-        "opponentId": { "type": "string" },
-        "opponentUsername": { "type": "string" },
-        "status": { "type": "string", "enum": ["waiting", "active", "completed"] },
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverUsername": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Real-time custom or public lobby typing battle room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Lobby code" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "starting", "active", "finished"] },
+        "type": { "type": "string", "enum": ["public", "private"] },
         "textToType": { "type": "string" },
-        "hostWpm": { "type": "number" },
-        "hostProgress": { "type": "number" },
-        "opponentWpm": { "type": "number" },
-        "opponentProgress": { "type": "number" },
-        "winnerId": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["battleId", "hostId", "status", "textToType"]
-    },
-    "Record": {
-      "title": "Typing Record",
-      "description": "Historic and high score recordings of completed typing tests.",
-      "type": "object",
-      "properties": {
-        "recordId": { "type": "string" },
-        "userId": { "type": "string" },
-        "username": { "type": "string" },
-        "wpm": { "type": "number" },
-        "accuracy": { "type": "number" },
-        "duration": { "type": "integer" },
-        "country": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "replayData": { "type": "array" }
-      },
-      "required": ["recordId", "userId", "username", "wpm", "accuracy", "duration", "country"]
+        "players": { "type": "object", "description": "Realtime positions and WPM of players" }
+      }
     },
     "Notification": {
       "title": "Notification",
-      "description": "Realtime updates sent to a specific user.",
+      "description": "In-app real-time event notice",
       "type": "object",
       "properties": {
-        "notificationId": { "type": "string" },
-        "recipientId": { "type": "string" },
-        "senderId": { "type": "string" },
-        "senderName": { "type": "string" },
-        "type": { "type": "string", "enum": ["friend_request", "friend_accept", "battle_invite", "battle_started", "achievement", "warning", "report_action"] },
-        "relatedId": { "type": "string" },
-        "status": { "type": "string", "enum": ["unread", "read"] },
+        "id": { "type": "string" },
+        "uid": { "type": "string", "description": "Target user UID" },
+        "type": { "type": "string", "description": "friend_request, battle_invite, achievement, warning" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "link": { "type": "string" },
+        "read": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["notificationId", "recipientId", "type", "status", "createdAt"]
+      }
     },
     "Report": {
       "title": "Report",
-      "description": "Reports submitted by users regarding cheating, offensive names, or spam.",
+      "description": "User moderation report",
       "type": "object",
       "properties": {
-        "reportId": { "type": "string" },
+        "id": { "type": "string" },
         "reporterId": { "type": "string" },
+        "reporterUsername": { "type": "string" },
         "reportedId": { "type": "string" },
         "reportedUsername": { "type": "string" },
-        "type": { "type": "string", "enum": ["cheating", "offensive_username", "spam"] },
         "reason": { "type": "string" },
-        "analysis": { "type": "object" },
-        "status": { "type": "string", "enum": ["pending", "resolved"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
         "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["reportId", "reporterId", "reportedId", "type", "reason", "status", "createdAt"]
+      }
+    },
+    "AntiCheatLog": {
+      "title": "AntiCheatLog",
+      "description": "Detections flagged by client and server behavior checks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "metric": { "type": "string", "description": "Reason for trigger e.g., perfect uniform delays, absurd speed" },
+        "wpm": { "type": "number" },
+        "rawWpm": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "actionTaken": { "type": "string", "description": "warn / ban / block" },
+        "logs": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Warning": {
+      "title": "Warning",
+      "description": "Moderator warning details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "reason": { "type": "string" },
+        "issuedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Ban": {
+      "title": "Ban",
+      "description": "Banned parameters for user access restrictions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "reason": { "type": "string" },
+        "issuedBy": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Daily / Weekly scheduled events",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "finished"] },
+        "textToType": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "leaderboard": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "firestore": {
-    "/users/{userId}": {
+    "users": {
       "schema": "User",
-      "description": "Collection of user statistics, profile, and customization details."
+      "description": "List of platform users"
     },
-    "/users/{userId}/friends/{friendId}": {
+    "tests": {
+      "schema": "Test",
+      "description": "User completed speed tests"
+    },
+    "friends": {
       "schema": "Friend",
-      "description": "Sub-collection of user's friends and mutual connections."
+      "description": "Correlation records establishing bilateral friendship"
     },
-    "/battles/{battleId}": {
-      "schema": "Battle",
-      "description": "Collection tracking multiplayer lobby, in-progress, and complete battles."
+    "friend_requests": {
+      "schema": "FriendRequest",
+      "description": "User connection invitation triggers"
     },
-    "/records/{recordId}": {
-      "schema": "Record",
-      "description": "Typing test records used for Leaderboards, World Records, and Hall of Fame."
+    "rooms": {
+      "schema": "Room",
+      "description": "Real-time game and practice lobbies"
     },
-    "/notifications/{notificationId}": {
+    "notifications": {
       "schema": "Notification",
-      "description": "Realtime notification events delivered to users."
+      "description": "Real-time client alerts"
     },
-    "/reports/{reportId}": {
+    "reports": {
       "schema": "Report",
-      "description": "User submit and anti-cheat flagged system reports for administrator monitoring."
+      "description": "Cheater or spam reports submitted by users"
+    },
+    "anti_cheat_logs": {
+      "schema": "AntiCheatLog",
+      "description": "Heuristic flag logs cataloged by the detection script"
+    },
+    "warnings": {
+      "schema": "Warning",
+      "description": "Warnings logged by administration"
+    },
+    "bans": {
+      "schema": "Ban",
+      "description": "Ban tracking records"
+    },
+    "tournaments": {
+      "schema": "Tournament",
+      "description": "Tournament events scheduled on the platform"
     }
   }
 }

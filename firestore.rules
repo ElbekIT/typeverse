@@ -2,12 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Default deny
+    // Global Safety catch-all - Deny all by default
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Standard primitives
+    // Reusable core, hardened primitives
     function isSignedIn() {
       return request.auth != null;
     }
@@ -16,13 +16,18 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email == "yuldashivagavharoy@gmail.com" && request.auth.token.email_verified == true)
-      );
+    // Server-side check for OWNER privileges
+    // Checks if the user document in the "users" collection exists and has role == 'ROLE_OWNER'
+    function isPlatformOwner() {
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ROLE_OWNER';
     }
 
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper functions to grab incoming and existing resources
     function incoming() {
       return request.resource.data;
     }
@@ -31,107 +36,102 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    // Entities Validation
-    function isValidUser(data) {
-      return data.uid is string && data.uid.size() <= 128
-        && data.username is string && data.username.size() >= 3 && data.username.size() <= 30
-        && data.email is string && data.email.size() <= 200
-        && data.country is string && (data.country == "Uzbekistan" || data.country == "Kazakhstan" || data.country == "Turkey" || data.country == "Russia" || data.country == "Global")
-        && data.level is int && data.level >= 1
-        && data.xp is int && data.xp >= 0
-        && data.streak is int && data.streak >= 0;
-    }
-
-    function isValidRecord(data) {
-      return data.recordId is string && data.recordId.size() <= 128
-        && data.userId is string && data.userId.size() <= 128
-        && data.username is string && data.username.size() <= 30
-        && data.wpm is number && data.wpm >= 0 && data.wpm <= 350
-        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
-        && data.duration is int && (data.duration == 15 || data.duration == 30 || data.duration == 60 || data.duration == 120)
-        && data.country is string;
-    }
-
-    function isValidBattle(data) {
-      return data.battleId is string && data.battleId.size() <= 128
-        && data.hostId is string && data.hostId.size() <= 128
-        && data.status is string && (data.status == "waiting" || data.status == "active" || data.status == "completed")
-        && data.textToType is string && data.textToType.size() > 0;
-    }
-
-    function isValidFriend(data) {
-      return data.userId is string && data.userId.size() <= 128
-        && data.friendId is string && data.friendId.size() <= 128
-        && data.status is string && (data.status == "pending_sent" || data.status == "pending_received" || data.status == "friends" || data.status == "following");
-    }
-
-    function isValidNotification(data) {
-      return data.notificationId is string && data.notificationId.size() <= 128
-        && data.recipientId is string && data.recipientId.size() <= 128
-        && data.type is string && (data.type == "friend_request" || data.type == "friend_accept" || data.type == "battle_invite" || data.type == "battle_started" || data.type == "achievement" || data.type == "warning" || data.type == "report_action")
-        && data.status is string && (data.status == "unread" || data.status == "read");
-    }
-
-    function isValidReport(data) {
-      return data.reportId is string && data.reportId.size() <= 128
-        && data.reporterId is string && data.reporterId.size() <= 128
-        && data.reportedId is string && data.reportedId.size() <= 128
-        && data.type is string && (data.type == "cheating" || data.type == "offensive_username" || data.type == "spam")
-        && data.reason is string && data.reason.size() <= 1000
-        && data.status is string && (data.status == "pending" || data.status == "resolved");
-    }
-
-    // Rules matching
+    // USERS COLLECTION RULES
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isOwner(userId) && isValidUser(incoming());
-      allow update: if (isOwner(userId) && isValidUser(incoming()) && (incoming().isBanned == existing().isBanned || isAdmin())) || isAdmin();
-      allow delete: if isAdmin();
-
-      match /friends/{friendId} {
-        allow read: if isSignedIn();
-        allow create: if (isOwner(userId) || isOwner(friendId)) && isValidFriend(incoming());
-        allow update: if (isOwner(userId) || isOwner(friendId)) && isValidFriend(incoming());
-        allow delete: if isOwner(userId) || isOwner(friendId) || isAdmin();
-      }
-    }
-
-    match /battles/{battleId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidBattle(incoming()) && incoming().hostId == request.auth.uid;
-      allow update: if isSignedIn() && isValidBattle(incoming()) && (incoming().hostId == request.auth.uid || incoming().opponentId == request.auth.uid || isAdmin());
-      allow delete: if isAdmin();
+      allow create: if isSignedIn() 
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'ROLE_USER' // Default role is normal user, only server or owner-side can grant owner roles
+        && incoming().xp == 0
+        && incoming().level == 1
+        && incoming().status == 'active';
+      
+      allow update: if isSignedIn() && isOwner(userId) && (
+        // Allow updating only profiling keys (avatar, country, banner, activeTitle, streaks, stats)
+        // Explicitly block users from changing email, uid, username or role to prevent identity spoofing
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().username == existing().username &&
+        incoming().role == existing().role &&
+        incoming().status == existing().status
+      ) || isPlatformOwner();
+
+      allow delete: if isPlatformOwner();
     }
 
-    match /records/{recordId} {
-      allow read: if true;
-      allow create: if isSignedIn() && isValidRecord(incoming()) && incoming().userId == request.auth.uid;
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+    // TESTS COLLECTION RULES (Immutable Speed Typing Sessions)
+    match /tests/{testId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && incoming().uid == request.auth.uid
+        && incoming().wpm is number 
+        && incoming().accuracy is number
+        && incoming().createdAt is string; // Validated metadata
+      allow update, delete: if isPlatformOwner(); // Speed tests are immutable
     }
 
-    match /notifications/{notificationId} {
-      allow read: if isSignedIn() && resource.data.recipientId == request.auth.uid;
-      allow create: if isSignedIn() && isValidNotification(incoming());
-      allow update: if isSignedIn() && resource.data.recipientId == request.auth.uid && isValidNotification(incoming());
-      allow delete: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+    // FRIENDS COLLECTION RULES
+    match /friends/{friendId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.friendId == request.auth.uid);
+      allow create: if isSignedIn() && (incoming().userId == request.auth.uid || incoming().friendId == request.auth.uid);
+      allow update: if false;
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.friendId == request.auth.uid || isPlatformOwner());
     }
 
+    // FRIEND_REQUESTS COLLECTION RULES
+    match /friend_requests/{requestId} {
+      allow read: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().senderId == request.auth.uid;
+      allow update: if isSignedIn() && (existing().receiverId == request.auth.uid || isPlatformOwner());
+      allow delete: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid || isPlatformOwner());
+    }
+
+    // MULTIPLAYER ROOMS COLLECTION RULES (Matchmaking & Battle state synced)
+    match /rooms/{roomId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && incoming().creatorId == request.auth.uid;
+      allow update: if isSignedIn(); // Allows state updates from active players in battle
+      allow delete: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isPlatformOwner());
+    }
+
+    // NOTIFICATIONS COLLECTION RULES
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn(); // For sending friend invites/battle notifications
+      allow update: if isSignedIn() && existing().uid == request.auth.uid && incoming().read == true;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // REPORTS COLLECTION
     match /reports/{reportId} {
-      allow read: if isAdmin();
-      allow create: if isSignedIn() && isValidReport(incoming()) && incoming().reporterId == request.auth.uid;
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow create: if isSignedIn() && incoming().reporterId == request.auth.uid;
+      allow read, update, delete: if isPlatformOwner();
     }
 
-    // Admins helper collection
-    match /admins/{adminId} {
+    // ANTI_CHEAT_LOGS COLLECTION
+    match /anti_cheat_logs/{logId} {
+      allow create: if isSignedIn() && incoming().uid == request.auth.uid;
+      allow read: if isPlatformOwner();
+      allow update, delete: if false; // Logs cannot be manipulated
+    }
+
+    // WARNINGS COLLECTION
+    match /warnings/{warnId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isPlatformOwner());
+      allow create, update, delete: if isPlatformOwner();
+    }
+
+    // BANS COLLECTION
+    match /bans/{banId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isPlatformOwner());
+      allow create, update, delete: if isPlatformOwner();
+    }
+
+    // TOURNAMENTS COLLECTION
+    match /tournaments/{tourId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow create, update, delete: if isPlatformOwner();
     }
   }
 }
