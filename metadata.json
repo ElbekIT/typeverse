@@ -1,0 +1,6 @@
+{
+  "name": "Typeverse",
+  "description": "Next-Generation premium typing platform featuring real-time mechanical sound feedback and cognitive anti-cheat mathematical telemetry.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

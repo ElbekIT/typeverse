@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile structures and stats metadata for regular users and owners.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "avatarType": { "type": "string", "enum": ["google", "built_in", "none"] },
+        "country": { "type": "string", "enum": ["Uzbekistan", "Kazakhstan", "Turkey", "Russia", "Other"] },
+        "role": { "type": "string", "enum": ["ROLE_USER", "ROLE_OWNER"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isBanned": { "type": "boolean" },
+        "warningCount": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "title": { "type": "string" },
+        "bestWpm": { "type": "integer" },
+        "avgWpm": { "type": "integer" },
+        "bestAccuracy": { "type": "number" },
+        "avgAccuracy": { "type": "number" },
+        "totalTests": { "type": "integer" },
+        "totalWords": { "type": "integer" },
+        "totalCharacters": { "type": "integer" },
+        "totalTypingHours": { "type": "number" },
+        "currentStreak": { "type": "integer" },
+        "maxStreak": { "type": "integer" }
+      },
+      "required": ["uid", "username", "email", "avatarUrl", "avatarType", "country", "role", "createdAt", "isBanned", "warningCount", "xp", "level", "title"]
+    },
+    "TypingTest": {
+      "title": "TypingTest",
+      "description": "Completed typing test metadata and statistics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "wpm": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "correctChars": { "type": "integer" },
+        "incorrectChars": { "type": "integer" },
+        "totalKeypresses": { "type": "integer" },
+        "timeTaken": { "type": "integer" },
+        "mode": { "type": "string", "enum": ["time", "words"] },
+        "modeValue": { "type": "integer" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "wpm", "accuracy", "correctChars", "incorrectChars", "totalKeypresses", "timeTaken", "mode", "modeValue", "timestamp"]
+    },
+    "BattleRoom": {
+      "title": "BattleRoom",
+      "description": "Realtime multiplayer racing room metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostUsername": { "type": "string" },
+        "status": { "type": "string", "enum": ["lobby", "countdown", "racing", "completed"] },
+        "isPrivate": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "textToType": { "type": "string" },
+        "duration": { "type": "integer" }
+      },
+      "required": ["id", "code", "hostUid", "hostUsername", "status", "isPrivate", "createdAt", "textToType", "duration"]
+    },
+    "SystemNotification": {
+      "title": "SystemNotification",
+      "description": "A notification pushed to individual users in real-time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "type": { "type": "string", "enum": ["friend_request", "battle_invite", "achievement_unlocked", "tournament_event", "warning"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["id", "recipientUid", "type", "title", "message", "createdAt", "read"]
+    },
+    "AntiCheatLog": {
+      "title": "AntiCheatLog",
+      "description": "Flagged instances computed by local cognitive analyzer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "testWpm": { "type": "integer" },
+        "testAccuracy": { "type": "number" },
+        "reason": { "type": "string" },
+        "rhythmVariance": { "type": "number" },
+        "impossibleWpm": { "type": "boolean" },
+        "correctionsCount": { "type": "integer" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "keyDelaysStdDev": { "type": "number" }
+      },
+      "required": ["id", "uid", "testWpm", "testAccuracy", "reason", "impossibleWpm", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Secure profiles path containing role controls."
+    },
+    "/tests/{testId}": {
+      "schema": "TypingTest",
+      "description": "Collection of verified user typing speed and precision records."
+    },
+    "/rooms/{roomId}": {
+      "schema": "BattleRoom",
+      "description": "Coordinates dynamic interactive multiplayer battlegrounds."
+    },
+    "/notifications/{notifId}": {
+      "schema": "SystemNotification",
+      "description": "Personal secure mailbox for achievements, invites, and system briefs."
+    },
+    "/anti_cheat_logs/{logId}": {
+      "schema": "AntiCheatLog",
+      "description": "Log file reporting robotic behaviors, macros, or raw scripting."
+    }
+  }
+}
